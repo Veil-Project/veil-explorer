@@ -66,10 +66,12 @@ public sealed class SupplyWorkerTests
         Assert.Equal(12.5, chainInfo.FoundationWalletAmmount);
     }
 
-    [Fact]
-    public async Task ExecuteAsync_RequiresBothConfiguredWalletAddresses()
+    [Theory]
+    [InlineData(null, "foundation")]
+    [InlineData("budget", null)]
+    public async Task StartAsync_RequiresBothConfiguredWalletAddresses(string? budget, string? foundation)
     {
-        var config = new ExplorerConfig { BudgetAddress = "budget" };
+        var config = new ExplorerConfig { BudgetAddress = budget, FoundationAddress = foundation };
         var monitor = new TestOptionsMonitor<ExplorerConfig>(config);
         var queue = new ScanTxOutsetBackgroundTaskQueue(monitor);
         var worker = new SupplyTestWorker(
@@ -80,7 +82,7 @@ public sealed class SupplyWorkerTests
             queue,
             ControllerTestHelpers.CreateNodeApiCache());
 
-        await Assert.ThrowsAsync<ArgumentNullException>(() => worker.RunAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => worker.StartAsync(CancellationToken.None));
     }
 
     [Fact]

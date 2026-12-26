@@ -12,16 +12,26 @@ public sealed class ZmqNotificationWorker(
     ZmqNotificationSource notificationSource,
     ILogger<ZmqNotificationWorker> logger) : BackgroundService
 {
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    private ZmqNotificationsConfig? _config;
+
+    public override Task StartAsync(CancellationToken cancellationToken)
     {
         var config = explorerConfig.CurrentValue.ZmqNotifications
             ?? throw new InvalidOperationException("ZMQ notification settings are missing.");
-        var blockEndpoint = config.BlockEndpoint;
-        var transactionEndpoint = config.TransactionEndpoint;
 
-        if (string.IsNullOrWhiteSpace(blockEndpoint) && string.IsNullOrWhiteSpace(transactionEndpoint))
+        if (string.IsNullOrWhiteSpace(config.BlockEndpoint) && string.IsNullOrWhiteSpace(config.TransactionEndpoint))
             throw new InvalidOperationException("At least one ZMQ notification endpoint must be configured.");
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(config.FallbackPollingDelay);
+
+        _config = config;
+        return base.StartAsync(cancellationToken);
+    }
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var config = _config ?? throw new InvalidOperationException("ZMQ notification worker has not been started.");
+        var blockEndpoint = config.BlockEndpoint;
+        var transactionEndpoint = config.TransactionEndpoint;
 
         return Task.Run(() =>
         {

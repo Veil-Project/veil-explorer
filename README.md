@@ -68,7 +68,7 @@ On production environment it is recommended to use the latest version of the LTS
 ## Required software
 - [Veil Node](https://github.com/Veil-Project/veil) - required for backend to pull blockchain information
 - [PostgreSQL 13+](https://www.postgresql.org/download/) - required to run backend
-- [Dotnet 8+ (runtime)](https://dotnet.microsoft.com/en-us/download/dotnet/6.0) - required to run backend **in case** when using non self-contained build
+- [ASP.NET Core 10 runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) - required to run the backend when using a non-self-contained build
 - [NodeJS 20+](https://nodejs.org/en/) - required to run frontend
 
 ## Installation

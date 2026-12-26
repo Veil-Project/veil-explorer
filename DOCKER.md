@@ -145,7 +145,7 @@ python3 rpcauth.py veilrpc your_secure_password
 - Data persisted in `redis_data` volume
 
 ### backend
-- ASP.NET Core 8.0 API
+- ASP.NET Core 10.0 API
 - Connects to Veil node via RPC
 - Syncs blockchain data to PostgreSQL
 - Provides REST API for frontend
