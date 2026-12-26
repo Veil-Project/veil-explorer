@@ -27,7 +27,7 @@ export const useFormatting = () => {
     }
     catch {
       console.log(`[locale failed] server: ${process.server}, locale: ${getClientLocaleIgnoreCheck()}`);
-      return date.toLocaleDateString(fallbackLocale.value.toString());
+      return `${date.toLocaleDateString(fallbackLocale.value.toString())} ${date.toLocaleTimeString(fallbackLocale.value.toString())}`;
     }
   };
 
@@ -38,7 +38,7 @@ export const useFormatting = () => {
     }
     catch {
       console.log(`[locale failed] server: ${process.server}, locale: ${getClientLocaleIgnoreCheck()}`);
-      return date.toLocaleDateString(fallbackLocale.value.toString());
+      return date.toLocaleTimeString(fallbackLocale.value.toString());
     }
   };
 

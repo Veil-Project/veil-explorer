@@ -64,7 +64,7 @@
         </div>
         <div class="border-b py-4">
           <span>{{ tx.size }} B</span>
-          <span v-if="tx.size !== tx.vSize">&nbsp;({{ tx.size }} vB)</span>
+          <span v-if="tx.size !== tx.vSize">&nbsp;({{ tx.vSize }} vB)</span>
         </div>
 
         <!-- locktime -->
@@ -72,7 +72,8 @@
           {{ t("Tx.Locktime") }}
         </div>
         <div v-if="tx.locktime > 0" class="border-b py-4">
-          {{ t("Tx.SpendableInBlock") }} #{{ tx.locktime }}
+          <span v-if="tx.locktime < locktimeThreshold">{{ t("Tx.BlockHeight") }} #{{ tx.locktime }}</span>
+          <span v-else>{{ formatDateTimeLocal(tx.locktime) }}</span>
         </div>
 
         <!-- confirmations -->
@@ -89,7 +90,7 @@
     <h1 class="font-semibold pt-4 uppercase">
       {{ t("Tx.InputsOutputs") }}
     </h1>
-    <SharedTransactionData v-if="tx !== null && tx !== undefined && tx.transaction !== null" :tx="tx.transaction" />
+    <SharedTransactionData v-if="tx !== null && tx !== undefined && tx.transaction !== null" :tx="tx.transaction" fragment-targets />
   </div>
 </template>
 
@@ -106,6 +107,7 @@ const { chainPath } = useRoutingHelper();
 const data = useBlockchainInfo();
 const route = useRoute();
 const config = useRuntimeConfig();
+const locktimeThreshold = 500_000_000;
 
 const mtxid = (route.params.txid as string).split("#")[0];
 
@@ -117,8 +119,11 @@ const fetchTx = async () =>
     },
   });
 const cdata = await fetchTx();
-if (cdata.error.value) {
+if (cdata.error.value?.statusCode === 400) {
   await navigateTo(chainPath("/search/notfound"));
+}
+else if (cdata.error.value) {
+  showError(createError({ statusCode: 500, statusMessage: "Failed to load transaction", cause: cdata.error.value }));
 }
 const tx = ref(cdata.data);
 
@@ -136,7 +141,7 @@ const calculateConfirmations = computed(() => {
     return 0;
   if (!tx.value.confirmed)
     return 0;
-  return (data.value?.blocks ?? 0) - tx.value.blockHeight + 1;
+  return Math.max(0, (data.value?.blocks ?? 0) - tx.value.blockHeight + 1);
 });
 
 const meta = computed(() => {

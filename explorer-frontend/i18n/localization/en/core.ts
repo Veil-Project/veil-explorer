@@ -5,6 +5,7 @@ export default () => {
       Placeholcer: "Address / transaction / block height / block hash",
       Label: "Search by address, transaction, block height or block hash",
       Action: "Search",
+      Error: "Search is unavailable. Please try again.",
     },
     Ages: {
       Year: "year(s)",

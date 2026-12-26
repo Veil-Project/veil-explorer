@@ -114,14 +114,15 @@
       <div class="grid grid-cols-2 gap-0.5 w-full py-4 border-b">
         <div>{{ t("Block.Confirmations.Title") }}</div>
         <div class="text-right" :class="getConfirmationClass">
-          <div
-            ref="confirmationsEl" class="flex items-center float-right" data-tooltip-target="tooltip-confirmations"
+          <button
+            ref="confirmationsEl" type="button" class="flex items-center float-right" data-tooltip-target="tooltip-confirmations"
+            :aria-label="`${t('Block.Confirmations.Title')}: ${calculateConfirmations}`"
             aria-describedby="tooltip-confirmations" @mouseenter="showTooltip" @focus="showTooltip"
-            @mouseleave="hideTooltip" @blur="hideTooltip" @click.prevent="toggleTooltip"
+            @mouseleave="hideTooltip" @blur="hideTooltip" @click="showTooltip" @keydown.esc="hideTooltip"
           >
             <LockClosedIcon class="h-5 w-5" :class="getConfirmationClass" />
             {{ calculateConfirmations }}
-          </div>
+          </button>
           <div
             id="tooltip-confirmations" ref="confirmationsTooltipEl" role="tooltip" class="
               tooltip
@@ -145,8 +146,24 @@
       </div>
     </div>
     <div class="md:grid grid-cols-2 gap-6">
-      <div class="grid grid-cols-2 gap-0.5 w-full py-4 border-b md:border-0">
+      <div class="grid grid-cols-2 gap-0.5 w-full py-4 border-b">
         <div>{{ t("Block.Size") }}</div>
+        <div class="text-right">
+          {{ props.block.block.size }}
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-0.5 w-full py-4 border-b">
+        <div>{{ t("Block.Difficulty") }}</div>
+        <div class="text-right overflow-hidden text-ellipsis">
+          {{ props.block.block.difficulty }}
+        </div>
+      </div>
+    </div>
+
+    <div class="md:grid grid-cols-2 gap-6">
+      <div class="grid grid-cols-2 gap-0.5 w-full py-4">
+        <div>{{ t("Blocks.Weight") }}</div>
         <div class="text-right">
           <div>
             {{ props.block.block.weight }} ({{
@@ -157,13 +174,6 @@
             <div class="rounded bg-sky-700 dark:bg-sky-400 h-full" :style="getBlockWeight(props.block.block.weight)">
             </div>
           </div>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-0.5 w-full py-4">
-        <div>{{ t("Block.Difficulty") }}</div>
-        <div class="text-right overflow-hidden text-ellipsis">
-          {{ props.block.block.difficulty }}
         </div>
       </div>
     </div>
@@ -231,18 +241,12 @@ const hideTooltip = () => {
   confirmationsTooltipEl.value?.removeAttribute("data-show");
 };
 
-const tooltipState = ref(false);
-
-const toggleTooltip = () => {
-  tooltipState.value = !tooltipState.value;
-  if (tooltipState.value)
-    showTooltip();
-  else hideTooltip();
-};
+let popper: ReturnType<typeof createPopper> | undefined;
 
 onMounted(() => {
-  createPopper(confirmationsEl.value!, confirmationsTooltipEl.value!, {
+  popper = createPopper(confirmationsEl.value!, confirmationsTooltipEl.value!, {
     placement: "top",
   });
 });
+onBeforeUnmount(() => popper?.destroy());
 </script>

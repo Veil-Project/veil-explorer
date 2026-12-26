@@ -24,4 +24,8 @@ export default defineNuxtRouteMiddleware((to) => {
   }
 
   chainState.value = currentChain;
+
+  const requestedChain = to.params?.chain;
+  if (typeof requestedChain === "string" && !apiEndpoints.some(api => api.name === requestedChain))
+    return abortNavigation(createError({ statusCode: 404, statusMessage: "Unknown chain" }));
 });

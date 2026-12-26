@@ -12,7 +12,7 @@
               dark:text-sky-400
               hover:underline
               underline-offset-4
-            " @click.prevent="changeSort('desc')"
+            " @click.exact.prevent="changeSort('desc')"
         >
           {{ t("Blocks.SortDesc") }}
         </a>
@@ -24,7 +24,7 @@
               dark:text-sky-400
               hover:underline
               underline-offset-4
-            " @click.prevent="changeSort('asc')"
+            " @click.exact.prevent="changeSort('asc')"
         >
           {{ t("Blocks.SortAsc") }}
         </a>
@@ -46,10 +46,13 @@
 
 <script setup lang="ts">
 import type { SimplifiedBlock } from "@/models/API/SimplifiedBlock";
+import { updateLatestBlocks } from "@/composables/Blockchain";
 import { useConfigs } from "@/composables/Configs";
 import { useBackgroundInfo, useLatestBlockInfo } from "@/composables/States";
 
 import { useUI } from "@/composables/UI";
+
+definePageMeta({ middleware: "pagination" });
 
 const { getApiPath } = useConfigs();
 const { scrollToAnimated } = useUI();
@@ -73,11 +76,7 @@ const buildRouteSort = (target: string) =>
   chainPath(`/blocks/${currentPage.value}/${target}`);
 
 const changeSort = async (target: string) => {
-  targetSort.value = target === "asc" ? 0 : 1;
-  window.history.replaceState({}, "", buildRouteSort(target));
-  const blocksInfoLocal = await $fetch<Array<SimplifiedBlock> | null>(getFetchBlocksUrl());
-  blocks.value = blocksInfoLocal ?? [];
-  reactivityFix.value++;
+  await navigateTo(buildRouteSort(target));
 };
 
 const buildRouteTemplate = () =>
@@ -96,11 +95,7 @@ const selectPage = async (pg: number) => {
   );
 
   const link = buildRouteTemplate().replace("{page}", pg.toString());
-  currentPage.value = pg;
-  window.history.replaceState({}, "", link);
-  const blocksInfoLocal = await $fetch<Array<SimplifiedBlock> | null>(getFetchBlocksUrl());
-  blocks.value = blocksInfoLocal ?? [];
-  reactivityFix.value++;
+  await navigateTo(link);
 };
 
 const getFetchBlocksUrl = () =>
@@ -108,6 +103,13 @@ const getFetchBlocksUrl = () =>
   }&count=${config.public.blocksPerPage}&sort=${targetSort.value}`;
 
 const blocksInfo = await useFetch<Array<SimplifiedBlock>>(getFetchBlocksUrl());
+if (blocksInfo.error.value) {
+  showError(createError({
+    statusCode: blocksInfo.error.value.statusCode === 400 ? 404 : 500,
+    statusMessage: "Failed to load blocks",
+    cause: blocksInfo.error.value,
+  }));
+}
 const blocks = ref<Array<SimplifiedBlock>>(blocksInfo.data.value ?? []);
 const reactivityFix = ref(0);
 
@@ -116,9 +118,8 @@ watch(latestBlock, (nval) => {
     return;
   if (currentPage.value > 1 || targetSort.value === 0)
     return;
-  blocks.value.pop();
-  blocks.value.unshift(nval);
-  reactivityFix.value++;
+  if (updateLatestBlocks(blocks.value, nval, config.public.blocksPerPage))
+    reactivityFix.value++;
 });
 
 const { t } = useI18n();

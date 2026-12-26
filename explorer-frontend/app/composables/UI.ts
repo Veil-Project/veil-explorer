@@ -11,8 +11,10 @@ export const useUI = () => {
 
   // probably can be done in simplier way, just dont have time for this
   const scrollToAnimated = (element: HTMLElement, from: number, to: number, durationInitial: number, durationLeft: number, ltime = Date.now()) => {
-    if (durationLeft <= 0)
+    if (durationLeft <= 0) {
+      element.scrollTop = to;
       return;
+    }
 
     const x = 1.0 - durationLeft / durationInitial;
     if (x < 0) {

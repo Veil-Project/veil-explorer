@@ -12,7 +12,6 @@ export default () => {
     Version: "Версия",
     Size: "Размер",
     Locktime: "Время разблокировки",
-    SpendableInBlock: "Можно тратить с",
     Confirmations: "Подтверждения",
     Coinbase: "Coinbase",
     NoInputs: "Нет входов (Сгенерированые монеты)",

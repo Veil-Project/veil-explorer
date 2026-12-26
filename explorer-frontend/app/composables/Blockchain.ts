@@ -1,4 +1,20 @@
+import type { SimplifiedBlock } from "@/models/API/SimplifiedBlock";
 import { BlockType } from "@/models/Data/Block";
+
+export const updateLatestBlocks = (blocks: Array<SimplifiedBlock>, block: SimplifiedBlock, limit: number) => {
+  const existingIndex = blocks.findIndex(existing => existing.height === block.height);
+  if (existingIndex !== -1) {
+    blocks[existingIndex] = block;
+    return true;
+  }
+  if (blocks.length > 0 && block.height < blocks[0]!.height)
+    return false;
+
+  blocks.unshift(block);
+  if (blocks.length > limit)
+    blocks.splice(limit);
+  return true;
+};
 
 export const useBlockchain = () => {
   const getPow = (proofType: BlockType) => {

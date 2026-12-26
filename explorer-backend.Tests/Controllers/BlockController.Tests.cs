@@ -199,6 +199,43 @@ public sealed class BlockControllerTests
         Assert.Equal(new byte[] { 9 }, target.Data);
     }
 
+    [Theory]
+    [InlineData(0, new[] { "tx-0", "tx-1" })]
+    [InlineData(2, new[] { "tx-2", "tx-3" })]
+    [InlineData(4, new string[0])]
+    public async Task GetPaginatesEmbeddedTransactions(int offset, string[] expectedIds)
+    {
+        var block = new Block
+        {
+            height = 9,
+            txnCount = 4,
+            tx = Enumerable.Range(0, 4)
+                .Select(index => new GetRawTransactionResult { txid = $"tx-{index}" })
+                .ToList()
+        };
+        var blocks = new FakeBlocksDataService
+        {
+            GetByHeight = (_, _, _) => Task.FromResult<Block?>(block),
+            ProbeHash = (_, _) => Task.FromResult<string?>(null)
+        };
+        List<GetRawTransactionResult>? converted = null;
+        var transactions = new FakeTransactionsDataService
+        {
+            ConvertTransactions = (rawTransactions, _) =>
+            {
+                converted = rawTransactions;
+                return [];
+            }
+        };
+
+        var response = Assert.IsType<BlockResponse>(Assert.IsType<OkObjectResult>(
+            await CreateController(blocks, transactions).Controller.Get(
+                new BlockRequest { Height = 9, Offset = offset, Count = 2 }, CancellationToken.None)).Value);
+
+        Assert.Equal(4, response.TxnCount);
+        Assert.Equal(expectedIds, converted!.Select(tx => tx.txid));
+    }
+
     private static (BlockController Controller, FakeBlocksDataService Blocks,
         FakeTransactionsDataService Transactions, FakeTransactionDecoder Decoder) CreateController(
         FakeBlocksDataService? blocks = null,

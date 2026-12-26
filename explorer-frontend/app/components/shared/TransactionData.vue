@@ -3,7 +3,7 @@
     <div class="md:grid md:grid-cols-11">
       <div class="col-span-5">
         <div
-          v-for="(input, inputId) in props.tx.inputs" :id="`input-${(inputId + 0).toString()}`"
+          v-for="(input, inputId) in props.tx.inputs" :id="props.fragmentTargets ? `input-${inputId}` : undefined"
           :key="`input-${inputId}`" class="p-3 bg-gray-200 dark:bg-gray-700 rounded"
           :class="inputId === (props.tx.inputs?.length ?? 0) - 1 ? '' : 'mb-4'"
         >
@@ -69,11 +69,11 @@
               </div>
             </div>
             <div
-              v-else-if="input.prevOutAddresses !== null
-                && input.prevOutAddresses.length > 0
-              "
+              v-else-if="input.type === TxInType.DEFAULT
+                && !props.tx.isBasecoin
+                && (input.prevOutTx || input.prevOutAddresses?.length)"
             >
-              <div class="block lg:flex flex-wrap basis-0 flex-grow items-center">
+              <div v-if="input.prevOutAddresses?.length" class="block lg:flex flex-wrap basis-0 flex-grow items-center">
                 <ArrowRightCircleIcon
                   class="
                     inline-block
@@ -106,7 +106,7 @@
                 </NuxtLink>
               </div>
               <div
-                class="
+                v-if="input.prevOutTx" class="
                   text-xs
                   whitespace-nowrap
                   max-w-full
@@ -155,9 +155,9 @@
       <!-- OUTPUTS -->
       <div class="col-span-5">
         <div
-          v-for="(output, outputId) in props.tx.outputs" :id="`output-${(outputId + 0).toString()}`" :key="`output-${outputId.toString()}-${reactivityFix.toString()}`
+          v-for="(output, outputId) in props.tx.outputs" :id="props.fragmentTargets ? `output-${outputId}` : undefined" :key="`output-${outputId.toString()}`
           " class="p-3 bg-gray-200 dark:bg-gray-700 rounded"
-          :class="getOutputClasses(outputId + 0, output)"
+          :class="getOutputClasses(outputId + 0)"
         >
           <div class="block lg:flex justify-between">
             <div v-if="output.addresses !== null && output.addresses.length > 0">
@@ -361,7 +361,6 @@
 import type {
   TransactionSimpleDecoded,
   TxVinSimpleDecoded,
-  TxVoutSimpleDecoded,
 } from "@/models/API/BlockResponse";
 import ArrowRightCircleIcon from "@heroicons/vue/24/solid/ArrowRightCircleIcon";
 import ChevronDownIcon from "@heroicons/vue/24/solid/ChevronDownIcon";
@@ -375,11 +374,12 @@ import {
 
 const props = defineProps<{
   tx: TransactionSimpleDecoded;
+  fragmentTargets?: boolean;
 }>();
 const { t } = useI18n();
 const { chainPath } = useRoutingHelper();
-
-const reactivityFix = ref(0);
+const route = useRoute();
+const outputHash = ref("");
 
 const formatAmount = (amount: number) => {
   return amount / COIN;
@@ -407,22 +407,15 @@ const getAmountForInput = (input: TxVinSimpleDecoded) => {
   return formatAmount(amount);
 };
 
-const getOutputClasses = (outputId: number, output: TxVoutSimpleDecoded) => {
+const getOutputClasses = (outputId: number) => {
   const classes = [outputId === props.tx.outputs!.length - 1 ? "" : "mb-4"];
 
-  if (import.meta.client) {
-    if (
-      window.location.hash
-      && (window.location.hash as any as string) === `#output-${outputId}`
-    ) {
-      classes.push(
-        ...["outline", "outline-1", "outline-sky-700", "dark:outline-sky-400"],
-      );
-    }
-  }
+  if (props.fragmentTargets && outputHash.value === `#output-${outputId}`)
+    classes.push("outline", "outline-1", "outline-sky-700", "dark:outline-sky-400");
 
   return classes;
 };
 
-onMounted(() => reactivityFix.value++);
+watch(() => route.hash, hash => outputHash.value = hash);
+onMounted(() => outputHash.value = route.hash);
 </script>

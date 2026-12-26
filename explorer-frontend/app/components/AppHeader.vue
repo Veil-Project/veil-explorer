@@ -14,7 +14,7 @@
         <NuxtLink :to="chainPath('/')" class="flex items-center" @click="clearError">
           <div class="px-3 pr-2">
             <div class="flex items-center">
-              <NuxtImg
+              <img
                 class="h-6 w-auto pr-2 my-3" width="256" height="223" src="/images/logo.png"
                 :alt="t('Header.Title')"
               />
@@ -37,9 +37,13 @@
               text-gray-400
               hover:text-gray-500
               focus:outline-none
-            " @click="toggleMenu(false)"
+              focus-visible:outline
+              focus-visible:outline-2
+              focus-visible:outline-sky-700
+              dark:focus-visible:outline-sky-400
+            " :aria-expanded="menuOpened" aria-controls="mobile-navigation" @click="toggleMenu(false)"
           >
-            <span class="sr-only">{{ t("Header.OpenMenu") }}</span>
+            <span class="sr-only">{{ t(menuOpened ? "Header.CloseMenu" : "Header.OpenMenu") }}</span>
             <Bars3Icon class="h-6 w-6" />
           </button>
         </div>
@@ -87,6 +91,10 @@
                   align-top
                   bg-no-repeat bg-contain
                   focus:outline-none
+                  focus-visible:outline
+                  focus-visible:outline-2
+                  focus-visible:outline-sky-700
+                  dark:focus-visible:outline-sky-400
                   cursor-pointer
                   shadow-sm
                   bg-gray-300
@@ -96,17 +104,17 @@
             </div>
           </div>
           <div class="mx-2 popover-wrapper text-sm">
-            <div class="flex justify-between items-center lang-width px-2">
+            <button type="button" class="flex justify-between items-center lang-width px-2">
               <span class="mr-2">
-                <NuxtImg
-                  class="locale-icon" width="24" height="14" :alt="getCurrentLocale().name"
+                <img
+                  class="locale-icon" width="24" height="14" alt=""
                   :src="`/images/locales/${getCurrentLocale().code}.png`"
                 />
               </span>
               <span class="grow cursor-default uppercase">{{
                 getCurrentLocale().name
               }}</span>
-            </div>
+            </button>
             <div
               class="
                 lang-width
@@ -128,7 +136,7 @@
                 " @click="clearError"
               >
                 <span class="mr-2">
-                  <NuxtImg
+                  <img
                     class="locale-icon" width="24" height="14" :alt="val.name"
                     :src="`/images/locales/${val.code}.png`"
                   />
@@ -140,7 +148,7 @@
         </div>
       </div>
     </div>
-    <div v-show="initialized" :style="{ visibility: menuOpened ? 'visible' : 'hidden' }" class="lg:hidden">
+    <div v-show="initialized" id="mobile-navigation" :style="{ visibility: menuOpened ? 'visible' : 'hidden' }" class="lg:hidden">
       <div class="transition-[height] ease-out duration-200 menu-collapse">
         <nav class="flex flex-col lg:hidden uppercase px-4 grow">
           <ul class="flex flex-col space-y-4 grow text-sm mb-4">
@@ -184,6 +192,10 @@
                 align-top
                 bg-no-repeat bg-contain
                 focus:outline-none
+                focus-visible:outline
+                focus-visible:outline-2
+                focus-visible:outline-sky-700
+                dark:focus-visible:outline-sky-400
                 cursor-pointer
                 shadow-sm
                 bg-gray-300
@@ -194,17 +206,20 @@
         </div>
         <div>
           <div class="mx-2 mt-4 text-sm">
-            <div class="flex justify-between items-center lang-width px-2" @click="openLocaleMenu()">
+            <button
+              type="button" class="flex justify-between items-center lang-width px-2"
+              :aria-expanded="menuLocaleOpened" aria-controls="mobile-locales" @click="openLocaleMenu()"
+            >
               <span class="mr-2"><img
-                class="locale-icon"
+                class="locale-icon" alt=""
                 :src="`/images/locales/${getCurrentLocale().code}.png`"
               /></span>
               <span class="grow cursor-default uppercase">{{
                 getCurrentLocale().name
               }}</span>
-            </div>
+            </button>
             <div
-              v-if="menuLocaleOpened" class="
+              v-show="menuLocaleOpened" id="mobile-locales" class="
                 lang-width
                 bg-gray-50
                 text-gray-800
@@ -220,7 +235,7 @@
                   lang-entry
                   px-2
                   cursor-pointer
-                " @click="clearError"
+                " @click="toggleMenu(true)"
               >
                 <span class="mr-2"><img class="locale-icon" :src="`/images/locales/${valm.code}.png`" /></span>
                 <span class="grow uppercase">{{ valm.name }}</span>
@@ -332,14 +347,16 @@ const getLocales = () => {
 };
 
 const computeClasses = (link: ILink) => {
-  if (route.name === undefined) {
-    return ["text-gray-600", "dark:text-gray-300"];
-  }
-
-  if (
-    (link.name === route.name && route.name === "")
-    || (route.name as any as string).startsWith(link.name)
-  ) {
+  const path = route.path.replace(/\/+$/, "");
+  const chainRoot = chainPath("/").replace(/\/+$/, "");
+  const sections = link.name === "block"
+    ? [link.link, `${chainRoot}/block`, `${chainRoot}/block-height`]
+    : [link.link];
+  const active = sections.some((section) => {
+    const target = section.replace(/\/+$/, "");
+    return path === target || (link.name !== "index" && path.startsWith(`${target}/`));
+  });
+  if (active) {
     return ["underline", "text-sky-700", "dark:text-sky-400"];
   }
   return ["text-gray-600", "dark:text-gray-300"];
@@ -404,12 +421,14 @@ const openLocaleMenu = () => {
   transition-property: transform;
 }
 
-.popover-wrapper:hover .popover-content {
+.popover-wrapper:hover .popover-content,
+.popover-wrapper:focus-within .popover-content {
   z-index: 10;
   opacity: 1;
   visibility: visible;
   transform: translate(0, -20px);
-  transition: all 0.25s cubic-bezier(0.75, -0.02, 0.2, 0.97);
+  transition: opacity 0.25s cubic-bezier(0.75, -0.02, 0.2, 0.97),
+    transform 0.25s cubic-bezier(0.75, -0.02, 0.2, 0.97);
 }
 
 .locale-icon {

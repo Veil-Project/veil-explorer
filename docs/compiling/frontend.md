@@ -34,6 +34,15 @@ Collect frontend TypeScript coverage:
 npm run test:coverage
 ```
 
+Run Playwright end-to-end tests against a running local app:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+Set `PLAYWRIGHT_BASE_URL` to test a different app URL.
+
 ## Development
 
 Start the development server on http://localhost:3000

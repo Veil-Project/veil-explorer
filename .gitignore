@@ -32,6 +32,8 @@ node_modules/
 dist/
 coverage/
 **/TestResults/
+playwright-report/
+test-results/
 
 # IDEs
 .vscode/

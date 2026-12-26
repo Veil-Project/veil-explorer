@@ -2,6 +2,7 @@ export default () => {
   return {
     Title: "Veil Explorer",
     OpenMenu: "Open menu",
+    CloseMenu: "Close menu",
     DarkMode: "Dark mode",
     Links: {
       Home: "Home",

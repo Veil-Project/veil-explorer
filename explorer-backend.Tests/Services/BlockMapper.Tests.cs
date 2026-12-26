@@ -40,6 +40,7 @@ public sealed class BlockMapperTests
         Assert.Equal(BlockType.POS, result.proof_type);
         Assert.Equal(456, result.time);
         Assert.Equal(789, result.size);
+        Assert.Equal(2, result.txnCount);
         Assert.True(result.synced);
         Assert.Collection(result.tx!,
             tx => Assert.Equal("txid-string", tx.txid),
@@ -56,6 +57,7 @@ public sealed class BlockMapperTests
         var result = BlockMapper.ToDataBlock(new GetBlockResult());
 
         Assert.Equal(BlockType.UNKNOWN, result.proof_type);
+        Assert.Equal(0, result.txnCount);
         Assert.False(result.synced);
     }
 }

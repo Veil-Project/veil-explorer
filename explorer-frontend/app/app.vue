@@ -43,7 +43,7 @@ import "toastify-js/src/toastify.css";
 const config = useRuntimeConfig();
 
 const { getApiPath } = useConfigs();
-const { connect } = useNetworkManager();
+const { connect, disconnect } = useNetworkManager();
 const { t } = useI18n();
 const img = useImage();
 const backgroundInfoDataState = useBackgroundInfo();
@@ -142,4 +142,6 @@ onMounted(() => {
 
   connect();
 });
+
+onBeforeUnmount(disconnect);
 </script>

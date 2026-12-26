@@ -24,6 +24,30 @@ describe("route middleware", () => {
     expect(chainState.value).toBe("main");
   });
 
+  it("rejects unknown chains instead of showing the default chain's data", async () => {
+    const chainState = { value: "" };
+    const error = { statusCode: 404, statusMessage: "Unknown chain" };
+    const abortNavigation = vi.fn(value => value);
+    vi.stubGlobal("defineNuxtRouteMiddleware", (middleware: unknown) => middleware);
+    vi.stubGlobal("useChainState", () => chainState);
+    vi.stubGlobal("useCookie", () => ({ value: "main" }));
+    vi.stubGlobal("useRuntimeConfig", () => ({
+      public: {
+        chainDefault: "main",
+        chainApis: [{ name: "main", path: "https://main.example/api" }],
+      },
+    }));
+    vi.stubGlobal("createError", () => error);
+    vi.stubGlobal("abortNavigation", abortNavigation);
+
+    const { default: middleware } = await import("../app/middleware/chain.global");
+    const result = middleware({ params: { chain: "invalid" } } as Parameters<typeof middleware>[0]);
+
+    expect(chainState.value).toBe("main");
+    expect(abortNavigation).toHaveBeenCalledWith(error);
+    expect(result).toBe(error);
+  });
+
   it("redirects server-side home requests to the active chain path", async () => {
     const navigateTo = vi.fn((path: string, options: object) => ({ path, options }));
     vi.stubGlobal("defineNuxtRouteMiddleware", (middleware: unknown) => middleware);

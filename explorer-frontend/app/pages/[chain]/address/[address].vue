@@ -76,23 +76,34 @@
             <div>
               <div class="flex justify-between mt-2">
                 <div>{{ t("Address.Balance") }}:</div>
-                <a
+                <button
                   v-if="addressInfo != null
                     && addressInfo.amountFetched
                     && !reloadingBalance
+                    && !balanceError
                     && addressInfo.address != null
                     && (addressInfo.address.isstealthaddress == null
                       || !addressInfo.address.isstealthaddress)
-                  " href="javascript:void(0)" class="
+                  " type="button" class="
                     text-sky-700
                     dark:text-sky-400
                     hover:underline
                     underline-offset-4
-                  " @click="reloadBalance()"
-                >{{ t("Address.Update") }}</a>
+                  " @click="loadBalance(true)"
+                >
+                  {{ t("Address.Update") }}
+                </button>
               </div>
               <div
-                v-if="!reloadingBalance
+                v-if="balanceError" class="mt-1 text-rose-700 dark:text-rose-400" role="alert"
+              >
+                {{ t("Address.BalanceError") }}
+                <button type="button" class="underline" @click="loadBalance(true)">
+                  {{ t("Address.Retry") }}
+                </button>
+              </div>
+              <div
+                v-else-if="!reloadingBalance
                   && addressInfo != null
                   && addressInfo.amountFetched
                 " class="mt-1"
@@ -155,8 +166,8 @@ const config = useRuntimeConfig();
 const address: string = route.params.address as string;
 const addressReactive = ref(address);
 const reloadingBalance = ref(false);
+const balanceError = ref(false);
 const renderQR = ref(false);
-const router = useRouter();
 
 const getAddressDetails = computed(() => {
   if (addressInfo.value == null)
@@ -213,6 +224,14 @@ const getAddressDetails = computed(() => {
       });
     }
 
+    if (addressInfo.value.address.isscript != null) {
+      res.push({
+        placeholder: "Address.IsScript",
+        value: addressInfo.value.address.isscript,
+        check: addressInfo.value.address.isscript,
+      });
+    }
+
     if (addressInfo.value.address.iswitness != null) {
       res.push({
         placeholder: "Address.IsWitness",
@@ -241,71 +260,34 @@ const getAddressDetails = computed(() => {
   return res;
 });
 
-const copyToClipboard = () => {
+const copyToClipboard = async () => {
+  let message = "Address.CopySuccess";
   try {
-    navigator.clipboard.writeText(address).then(
-      () => {
-        Toastify({
-          text: t("Address.CopySuccess"),
-          duration: 2000,
-          close: false,
-          gravity: "top",
-          position: "right",
-          className: "",
-          stopOnFocus: true,
-        }).showToast();
-      },
-      () => {
-        console.log("Can't copy text to clipboard (1)");
-      },
-    );
+    await navigator.clipboard.writeText(address);
   }
-  catch {
-    console.log("Can't copy text to clipboard (2)");
+  catch (error) {
+    console.error("Failed to copy address", error);
+    message = "Address.CopyError";
   }
+
+  Toastify({
+    text: t(message),
+    duration: 2000,
+    close: false,
+    gravity: "top",
+    position: "right",
+    className: "",
+    stopOnFocus: true,
+  }).showToast();
 };
 
-const fetchAddress = async (forceScanAmount = false, isInitial = false) => {
-  try {
-    if (isInitial) {
-      const { data } = await useFetch<AddressResponse>(
-        `${getApiPath()}/address`,
-        {
-          method: "POST",
-          body: {
-            address,
-            forceScanAmount,
-          },
-        },
-      );
-      return data.value;
-    }
-    else {
-      const data = await $fetch<AddressResponse>(
-        `${getApiPath()}/address`,
-        {
-          method: "POST",
-          body: {
-            address,
-            forceScanAmount,
-          },
-        },
-      );
-      return data;
-    }
-  }
-  catch {
-    return null;
-  }
-};
-
-const reloadBalance = async () => {
-  reloadingBalance.value = true;
-  addressInfo.value = await fetchAddress(true);
-  reloadingBalance.value = false;
-};
-
-const addressInfo = ref(await fetchAddress(false, true));
+const initialAddress = await useFetch<AddressResponse>(`${getApiPath()}/address`, {
+  method: "POST",
+  body: { address, forceScanAmount: false },
+});
+if (initialAddress.error.value || initialAddress.data.value == null)
+  showError(createError({ statusCode: 500, statusMessage: "Failed to load address", cause: initialAddress.error.value }));
+const addressInfo = ref(initialAddress.data.value);
 
 const shouldFetchBalance = () =>
   addressInfo.value != null
@@ -314,10 +296,33 @@ const shouldFetchBalance = () =>
     || !addressInfo.value.address.isstealthaddress)
   && !addressInfo.value.amountFetched;
 
-const checkLoad = async () => {
-  if (shouldFetchBalance()) {
-    addressInfo.value = await fetchAddress();
-    setTimeout(checkLoad, 500);
+let mounted = false;
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+const loadBalance = async (forceScanAmount = false) => {
+  reloadingBalance.value = forceScanAmount;
+  balanceError.value = false;
+  try {
+    const result = await $fetch<AddressResponse>(`${getApiPath()}/address`, {
+      method: "POST",
+      body: { address, forceScanAmount },
+    });
+    if (!result.fetched)
+      throw new Error("Address balance response was not fetched");
+    if (mounted)
+      addressInfo.value = result;
+  }
+  catch (error) {
+    console.error("Failed to load address balance", error);
+    if (mounted)
+      balanceError.value = true;
+  }
+  finally {
+    if (mounted) {
+      reloadingBalance.value = false;
+      if (!balanceError.value && shouldFetchBalance())
+        pollTimer = setTimeout(() => loadBalance(), 500);
+    }
   }
 };
 
@@ -325,9 +330,16 @@ if (addressInfo.value != null && !addressInfo.value.fetched)
   await navigateTo(chainPath("/search/notfound"));
 
 onMounted(() => {
+  mounted = true;
   if (import.meta.client)
     renderQR.value = true;
-  setTimeout(checkLoad, 500);
+  if (shouldFetchBalance())
+    pollTimer = setTimeout(() => loadBalance(), 500);
+});
+
+onBeforeUnmount(() => {
+  mounted = false;
+  clearTimeout(pollTimer);
 });
 
 const meta = computed(() => {

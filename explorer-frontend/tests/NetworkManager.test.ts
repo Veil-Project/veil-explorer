@@ -5,6 +5,7 @@ const signalR = vi.hoisted(() => {
   const connection = {
     on: vi.fn((event: string, handler: (...args: unknown[]) => void) => handlers.set(event, handler)),
     start: vi.fn().mockResolvedValue(undefined),
+    stop: vi.fn().mockResolvedValue(undefined),
   };
   const builder = {
     withUrl: vi.fn(),
@@ -27,6 +28,7 @@ describe("useNetworkManager", () => {
   afterEach(() => {
     vi.resetModules();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
     signalR.handlers.clear();
     vi.clearAllMocks();
   });
@@ -62,5 +64,51 @@ describe("useNetworkManager", () => {
     expect(states.get("blockchainInfo")?.value).toBe(chainInfo);
     expect(states.get("backgroundInfo")?.value).toEqual({ currentSyncedBlock: 42, algoStats });
     expect(states.get("latestBlockInfo")?.value).toBe(block);
+  });
+
+  it("retries an initial connection failure and stops on disconnect", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("console", { ...console, error: vi.fn() });
+    vi.stubGlobal("useRuntimeConfig", () => ({
+      public: {
+        chainDefault: "main",
+        chainApis: [{ name: "main", path: "https://main.example/api" }],
+      },
+    }));
+    vi.stubGlobal("useChainState", () => ({ value: "main" }));
+    vi.stubGlobal("useState", (_key: string, initialValue: () => unknown) => ({ value: initialValue() }));
+    signalR.connection.start.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
+
+    const { useNetworkManager } = await import("../app/composables/NetworkManager");
+    const manager = useNetworkManager();
+    manager.connect();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(signalR.connection.start).toHaveBeenCalledTimes(2);
+    expect(console.error).toHaveBeenCalled();
+
+    manager.disconnect();
+    expect(signalR.connection.stop).toHaveBeenCalledOnce();
+  });
+
+  it("cancels the initial connection retry when disconnected", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("console", { ...console, error: vi.fn() });
+    vi.stubGlobal("useRuntimeConfig", () => ({
+      public: {
+        chainDefault: "main",
+        chainApis: [{ name: "main", path: "https://main.example/api" }],
+      },
+    }));
+    vi.stubGlobal("useChainState", () => ({ value: "main" }));
+    vi.stubGlobal("useState", (_key: string, initialValue: () => unknown) => ({ value: initialValue() }));
+    signalR.connection.start.mockRejectedValueOnce(new Error("offline"));
+
+    const { useNetworkManager } = await import("../app/composables/NetworkManager");
+    const manager = useNetworkManager();
+    manager.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    manager.disconnect();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(signalR.connection.start).toHaveBeenCalledOnce();
   });
 });

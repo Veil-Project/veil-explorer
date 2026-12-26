@@ -12,6 +12,7 @@ export default () => {
       Description: "Обзор блоков veil",
     },
     Expand: "Раскрыть",
+    Collapse: "Свернуть",
     Title: "Блоки",
     SortDesc: "Новые",
     SortAsc: "Старые",

@@ -4,7 +4,7 @@ import { useUI } from "../app/composables/UI";
 describe("useUI.scrollToAnimated", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("does not schedule animation after its duration has elapsed", () => {
+  it("reaches the target without scheduling another frame after its duration has elapsed", () => {
     const requestFrame = vi.fn();
     vi.stubGlobal("requestAnimationFrame", requestFrame);
     const element = { scrollTop: 0 } as HTMLElement;
@@ -12,7 +12,7 @@ describe("useUI.scrollToAnimated", () => {
     useUI().scrollToAnimated(element, 0, 100, 100, 0);
 
     expect(requestFrame).not.toHaveBeenCalled();
-    expect(element.scrollTop).toBe(0);
+    expect(element.scrollTop).toBe(100);
   });
 
   it("moves directly to the target when the animation start point is invalid", () => {
@@ -26,7 +26,7 @@ describe("useUI.scrollToAnimated", () => {
     expect(requestFrame).not.toHaveBeenCalled();
   });
 
-  it("applies the easing step and stops after the elapsed time", () => {
+  it("reaches the target when a frame is delayed beyond the duration", () => {
     vi.spyOn(Date, "now").mockReturnValue(100);
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
       callback(100);
@@ -36,7 +36,7 @@ describe("useUI.scrollToAnimated", () => {
 
     useUI().scrollToAnimated(element, 0, 100, 100, 50, 0);
 
-    expect(element.scrollTop).toBe(87.5);
+    expect(element.scrollTop).toBe(100);
   });
 
   it("animates upward to a smaller scroll position", () => {
@@ -49,6 +49,6 @@ describe("useUI.scrollToAnimated", () => {
 
     useUI().scrollToAnimated(element, 100, 0, 100, 50, 0);
 
-    expect(element.scrollTop).toBe(12.5);
+    expect(element.scrollTop).toBe(0);
   });
 });

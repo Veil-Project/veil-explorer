@@ -9,6 +9,7 @@ export default defineConfig({
     },
   },
   test: {
+    include: ["tests/**/*.test.ts"],
     coverage: {
       include: ["app/**/*.ts", "server/**/*.ts"],
       exclude: ["**/*.d.ts"],

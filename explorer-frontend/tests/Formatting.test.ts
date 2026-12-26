@@ -33,7 +33,6 @@ describe("useFormatting", () => {
     vi.stubGlobal("useI18n", () => ({ fallbackLocale: { value: "fr-FR" } }));
     vi.stubGlobal("process", { server: true });
     const formatting = useFormatting();
-    const original = Date.prototype[formatter];
     vi.spyOn(Date.prototype, formatter).mockImplementationOnce(() => {
       throw new RangeError("unsupported locale");
     });
@@ -41,7 +40,12 @@ describe("useFormatting", () => {
 
     const result = formatting[method](1_700_000_000);
 
-    expect(result).toBe(new Date(1_700_000_000_000).toLocaleDateString("fr-FR"));
-    expect(original).toBeDefined();
+    const date = new Date(1_700_000_000_000);
+    const expected = method === "formatDateLocal"
+      ? date.toLocaleDateString("fr-FR")
+      : method === "formatTimeLocal"
+        ? date.toLocaleTimeString("fr-FR")
+        : `${date.toLocaleDateString("fr-FR")} ${date.toLocaleTimeString("fr-FR")}`;
+    expect(result).toBe(expected);
   });
 });

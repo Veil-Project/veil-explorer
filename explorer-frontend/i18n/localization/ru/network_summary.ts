@@ -2,7 +2,7 @@ export default () => {
   return {
     LastIndexedBlock: "Последний блок",
     BestBlockHash: "Хэш посл. блока",
-    LastBlockUpdate: "Время посл. блока",
+    LastBlockUpdate: "Медианное время блока",
     DataSize: "Размер блокчейна",
     NextSuperblock: "Следующий superblock",
     Total: "Всего",

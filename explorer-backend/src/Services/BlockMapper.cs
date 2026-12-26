@@ -41,6 +41,7 @@ public static class BlockMapper
         sha256dproofofworkhash_hex = block.sha256dproofofworkhash,
         size = block.Size,
         strippedsize = block.Strippedsize,
+        txnCount = block.Tx?.Count ?? 0,
         time = block.Time,
         proof_type = GetBlockType(block.Proof_type ?? string.Empty),
         veil_data_hash_hex = block.Veil_data_hash,
