@@ -15,8 +15,23 @@ npx nuxi upgrade
 ```
 
 ## Check typings
+
 ```bash
 npx nuxi typecheck
+```
+
+## Tests
+
+Run the frontend unit tests:
+
+```bash
+npm test
+```
+
+Collect frontend TypeScript coverage:
+
+```bash
+npm run test:coverage
 ```
 
 ## Development

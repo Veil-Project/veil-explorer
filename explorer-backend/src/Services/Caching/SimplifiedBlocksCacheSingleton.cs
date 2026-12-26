@@ -15,10 +15,10 @@ public class SimplifiedBlocksCacheSingleton
     private readonly byte[] _blocksBuffer; // latest 200 010 blocks
     private readonly int _oldestBlocksBufferCapacity;
     private readonly int _blocksBufferCapacity;
-    private static int _latestBlockHeight = default;
-    private static int _latestBlockPosition = default;
+    private int _latestBlockHeight = default;
+    private int _latestBlockPosition = default;
     private const byte _BytesInBlock = 27; // SimplifiedBlock without height
-    private static readonly SemaphoreSlim _semaphoreSlim = new(1, 1);
+    private readonly SemaphoreSlim _semaphoreSlim = new(1, 1);
     private readonly IBlocksService _blocksService;
     private readonly ILogger<SimplifiedBlocksCacheSingleton> _logger;
     private readonly IOptionsMonitor<MemoryCacheConfig> _memoryCacheConfig;
@@ -74,44 +74,25 @@ public class SimplifiedBlocksCacheSingleton
             if (isLatestBlock)
             {
                 int differenceOfHeight = block.Height - _latestBlockHeight;
-                if (differenceOfHeight < 1) goto PrevBlock;
-
-                _latestBlockHeight = block.Height;
-                long offset;
-
-                if (differenceOfHeight > 1)
+                if (differenceOfHeight > 0)
                 {
-                    if (_latestBlockPosition + differenceOfHeight - 1 > _blocksBufferCapacity - 1)
-                    {
-                        while (differenceOfHeight > _blocksBufferCapacity)
-                        {
-                            differenceOfHeight -= _blocksBufferCapacity;
-                        }
-                        offset = (_latestBlockPosition + differenceOfHeight - 1) * _BytesInBlock;
-                    }
-                    else
-                        offset = (_latestBlockPosition + differenceOfHeight - 1) * _BytesInBlock;
+                    _latestBlockHeight = block.Height;
+                    var blockPosition = (int)(((long)_latestBlockPosition + differenceOfHeight - 1) % _blocksBufferCapacity);
+                    long offset = blockPosition * _BytesInBlock;
+
+                    SerializeBlock(block, _blocksBuffer, (nuint)offset);
+
+                    _latestBlockPosition = (blockPosition + 1) % _blocksBufferCapacity;
+                    return;
                 }
-                else
-                    offset = _latestBlockPosition * _BytesInBlock;
-
-                SerializeBlock(block, _blocksBuffer, (nuint)offset);
-
-                _latestBlockPosition += differenceOfHeight;
-
-                while (_latestBlockPosition > _blocksBufferCapacity - 1)
-                    _latestBlockPosition -= _blocksBufferCapacity;
-
-                return;
             }
 
-        PrevBlock:
             if (block.Height < _latestBlockHeight && block.Height > (_latestBlockHeight - _blocksBufferCapacity))
             {
                 int positionToWrite = _latestBlockPosition - (_latestBlockHeight - block.Height) - 1;
-
-                while (positionToWrite > _blocksBufferCapacity)
-                    positionToWrite -= _blocksBufferCapacity;
+                positionToWrite %= _blocksBufferCapacity;
+                if (positionToWrite < 0)
+                    positionToWrite += _blocksBufferCapacity;
 
                 long offset = positionToWrite * _BytesInBlock;
 
@@ -161,9 +142,10 @@ public class SimplifiedBlocksCacheSingleton
 
         if (height == _latestBlockHeight)
         {
-            offset = _latestBlockPosition * _BytesInBlock - _BytesInBlock;
-            if (offset < 0)
-                offset = 0;
+            int blockPosition = _latestBlockPosition - 1;
+            if (blockPosition < 0)
+                blockPosition += _blocksBufferCapacity;
+            offset = blockPosition * _BytesInBlock;
 
             return DeserializeBlock(_blocksBuffer, (nuint)offset, block);
         }

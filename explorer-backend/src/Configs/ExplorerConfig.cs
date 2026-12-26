@@ -19,6 +19,7 @@ public class ExplorerConfig
     public string? BudgetAddress { get; set; }
     public string? FoundationAddress { get; set; }
     public Node? Node { get; set; }
+    public ZmqNotificationsConfig? ZmqNotifications { get; set; }
     public QueueConfig? ScanTxOutsetQueue { get; set; }
     public int? UseHardRequestThrottle { get; set; }
     public int? UseHardRequestThrottleProxy { get; set; }
@@ -37,6 +38,14 @@ public class Node
     public string? Url { get; set; }
     public string? Username { get; set; }
     public string? Password { get; set; }
+}
+
+public sealed class ZmqNotificationsConfig
+{
+    public bool Enabled { get; set; }
+    public string? BlockEndpoint { get; set; }
+    public string? TransactionEndpoint { get; set; }
+    public int FallbackPollingDelay { get; set; } = 30_000;
 }
 
 public class QueueConfig

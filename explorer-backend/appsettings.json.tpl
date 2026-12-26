@@ -52,6 +52,12 @@
       "Username": "[noderpc_username]",
       "Password": "[noderpc_password]"
     },
+    "ZmqNotifications": {
+      "Enabled": false,
+      "BlockEndpoint": "tcp://127.0.0.1:28332",
+      "TransactionEndpoint": "tcp://127.0.0.1:28333",
+      "FallbackPollingDelay": 30000
+    },
     "ScanTxOutsetQueue": {
       "Capacity": 50,
       "Mode": 2

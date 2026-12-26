@@ -58,10 +58,21 @@ public class VeilAddress
                     ret.witness_program = ToHex(xdest.ToBytes());
                 }
 
+                if (dest is WitScriptId)
+                {
+                    var xdest = (WitScriptId)dest;
+
+                    ret.isscript = false;
+                    ret.iswitness = true;
+                    ret.witness_version = 0;
+                    ret.witness_program = ToHex(xdest.ToBytes());
+                }
+
                 if (dest is VeilWitnessUnknown)
                 {
                     var xdest = (VeilWitnessUnknown)dest;
 
+                    ret.isscript = false;
                     ret.iswitness = true;
                     ret.witness_version = xdest.version;
                     ret.witness_program = xdest.program != null ? ToHex(xdest.program) : null;

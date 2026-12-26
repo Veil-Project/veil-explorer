@@ -50,6 +50,8 @@ builder.Services.AddSingleton<InternalSingleton>();
 builder.Services.AddSingleton<NodeApiCacheSingleton>();
 builder.Services.AddSingleton<ScanTxOutsetBackgroundTaskQueue>();
 builder.Services.AddSingleton<NodeRequester>();
+builder.Services.AddSingleton<ZmqNotificationSource>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<GlobalRateLimiter>();
 builder.Services.AddSingleton<IUtilityService, UtilityService>();
 builder.Services.AddSingleton<IBlocksService, BlocksService>();
@@ -66,6 +68,8 @@ builder.Services.AddHostedService<HubBackgroundWorker>();
 builder.Services.AddHostedService<ScanTxOutsetWorker>();
 builder.Services.AddHostedService<SupplyWorker>();
 builder.Services.AddHostedService<MempoolWorker>();
+if (builder.Configuration.GetSection("Explorer:ZmqNotifications:Enabled").Get<bool>())
+    builder.Services.AddHostedService<ZmqNotificationWorker>();
 if (args.Length > 1 && args[0] == "--fixorphans" && !rpcMode)
 {
     OrphanFixWorker.StartingBlock = int.Parse(args[1]);

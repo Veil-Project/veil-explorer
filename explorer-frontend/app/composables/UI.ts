@@ -25,7 +25,7 @@ export const useUI = () => {
     const target = 1 - (1 - x) ** 3;
 
     requestAnimationFrame(() => update(ltime, (elapsed: number, ltime: number) => {
-      element.scrollTop = from - Math.abs(from - to) * target;
+      element.scrollTop = from + (to - from) * target;
       if (element.scrollTop === to)
         return;
       scrollToAnimated(element, from, to, durationInitial, durationLeft - elapsed, ltime);

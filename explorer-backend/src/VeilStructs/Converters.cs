@@ -7,6 +7,8 @@ public class Converters
 {
     public const int WITNESS_V0_SCRIPTHASH_SIZE = 32;
     public const int WITNESS_V0_KEYHASH_SIZE = 20;
+    private const uint Bech32Checksum = 1;
+    private const uint Bech32mChecksum = 0x2bc830a3;
 
     const int HashSize = 160 / 8;//160/8?
 
@@ -27,7 +29,8 @@ public class Converters
         // if we required that the checksum was 0, it would be the case that appending a 0 to a valid
         // list of values would result in a new valid list. For that reason, Bech32 requires the
         // resulting checksum to be 1 instead.
-        return PolyMod(Cat(ExpandHRP(hrp), values)) == 1;
+        var checksum = values.Length > 6 && values[0] > 0 ? Bech32mChecksum : Bech32Checksum;
+        return PolyMod(Cat(ExpandHRP(hrp), values)) == checksum;
     }
 
     byte[] ExpandHRP(string hrp)
@@ -316,6 +319,11 @@ public class Converters
 
             var id = id1;
             return bech.Encode(0, id.ToBytes());
+        }
+        if (value is VeilWitnessUnknown unknown)
+        {
+            var bech = new Bech32Encoder(m_params.bech32_hrp_base);
+            return bech.Encode(checked((byte)unknown.version), unknown.program ?? []);
         }
         else
         {

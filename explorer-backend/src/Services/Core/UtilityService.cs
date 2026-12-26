@@ -17,7 +17,7 @@ public partial class UtilityService : IUtilityService
     public byte[] HexToByteArray(string hex) => Convert.FromHexString(hex);
     public string ToHex(byte[] val) => BitConverter.ToString(val).Replace("-", "").ToLowerInvariant();
     public string ToHexReversed(byte[] val) => ToHex(val.Reverse().ToArray());
-    [GeneratedRegex("/[^a-zA-Z0-9=&]/g", RegexOptions.Compiled)]
+    [GeneratedRegex("[^a-zA-Z0-9=&]")]
     private static partial Regex AddressCleanupRegex();
     [GeneratedRegex("^(0|[1-9][0-9]*)$", RegexOptions.Compiled)]
     private static partial Regex NumericRegex();

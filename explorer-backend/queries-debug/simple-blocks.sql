@@ -1,5 +1,9 @@
-explain analyze SELECT blocks.height, blocks."size", blocks.weight, blocks.proof_type, blocks."time", blocks.mediantime, count(transactions.block_height)
-	FROM blocks left join transactions on blocks.height = transactions.block_height
-	where blocks.synced = true
-	group by blocks.height
-	ORDER BY height asc offset 10 limit 5;
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT b.height, b."size", b.weight, b.proof_type, b."time", b.mediantime,
+       COALESCE(COUNT(t.txid), 0) AS txn
+FROM blocks AS b
+LEFT JOIN transactions AS t ON t.block_height = b.height
+WHERE b.height > 10 AND b.synced = true
+GROUP BY b.height, b."size", b.weight, b.proof_type, b."time", b.mediantime
+ORDER BY b.height ASC
+LIMIT 5;

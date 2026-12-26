@@ -9,6 +9,20 @@ Make sure to install the dependencies
 dotnet restore
 ```
 
+## Tests
+
+Run the backend unit tests from the repository root:
+
+```bash
+dotnet test veil-explorer.sln
+```
+
+Collect Cobertura coverage output:
+
+```bash
+dotnet test veil-explorer.sln --collect:"XPlat Code Coverage" --settings ./explorer-backend.Tests/coverlet.runsettings
+```
+
 ## Development
 Copy settings template **appsettings.json.tpl** to **appsettings.json**
 

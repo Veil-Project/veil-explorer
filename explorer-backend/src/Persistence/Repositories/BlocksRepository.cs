@@ -1,4 +1,5 @@
 using Npgsql;
+using NpgsqlTypes;
 using ExplorerBackend.Models.Data;
 using ExplorerBackend.Models.API;
 using ExplorerBackend.Services.Core;
@@ -52,7 +53,8 @@ public class BlocksRepository(NpgsqlDataSource dataSource, IUtilityService utili
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        var offsetQuery = sort == SortDirection.DESC ? $"b.height < {_chainInfoSingleton.CurrentSyncedBlock + 1 - offset}" : $"b.height > {offset}";
+        var comparison = sort == SortDirection.DESC ? "<" : ">";
+        var heightBoundary = sort == SortDirection.DESC ? _chainInfoSingleton.CurrentSyncedBlock + 1 - offset : offset;
 
         // Optimized query: Use LEFT JOIN with COUNT instead of correlated subquery
         // This reduces N queries to 1 query with aggregation
@@ -60,10 +62,12 @@ public class BlocksRepository(NpgsqlDataSource dataSource, IUtilityService utili
             SELECT b.height, b.""size"", b.weight, b.proof_type, b.""time"", b.mediantime, COALESCE(COUNT(t.txid), 0) as txn
             FROM blocks b
             LEFT JOIN transactions t ON t.block_height = b.height
-            WHERE {offsetQuery} AND b.synced = true
+            WHERE b.height {comparison} @heightBoundary AND b.synced = true
             GROUP BY b.height, b.""size"", b.weight, b.proof_type, b.""time"", b.mediantime
             ORDER BY b.height {(sort == SortDirection.ASC ? "ASC" : "DESC")}
-            LIMIT {count};", conn);
+            LIMIT @count;", conn);
+        cmd.Parameters.AddWithValue("heightBoundary", NpgsqlDbType.Integer, heightBoundary);
+        cmd.Parameters.AddWithValue("count", NpgsqlDbType.Integer, count);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         var simplifiedBlocks = new List<SimplifiedBlock>();
 
@@ -107,8 +111,9 @@ public class BlocksRepository(NpgsqlDataSource dataSource, IUtilityService utili
             SELECT b.height, b.hash, b.strippedsize, b.""size"", b.weight, b.proof_type, b.proofofstakehash, b.progproofofworkhash, b.progpowmixhash, b.randomxproofofworkhash, b.sha256dproofofworkhash, b.proofofworkhash, b.""version"", b.merkleroot, b.""time"", b.mediantime, b.nonce, b.nonce64, b.mixhash, b.bits, b.difficulty, b.chainwork, b.anon_index, b.veil_data_hash, b.prog_header_hash, b.prog_header_hex, b.epoch_number, b.synced, COALESCE(COUNT(t.txid), 0) as txn
             FROM blocks b
             LEFT JOIN transactions t ON t.block_height = b.height
-            WHERE b.height = {height}
+            WHERE b.height = @height
             GROUP BY b.height, b.hash, b.strippedsize, b.""size"", b.weight, b.proof_type, b.proofofstakehash, b.progproofofworkhash, b.progpowmixhash, b.randomxproofofworkhash, b.sha256dproofofworkhash, b.proofofworkhash, b.""version"", b.merkleroot, b.""time"", b.mediantime, b.nonce, b.nonce64, b.mixhash, b.bits, b.difficulty, b.chainwork, b.anon_index, b.veil_data_hash, b.prog_header_hash, b.prog_header_hex, b.epoch_number, b.synced;", conn);
+        cmd.Parameters.AddWithValue("height", NpgsqlDbType.Integer, height);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         var success = await reader.ReadAsync(cancellationToken);
         if (!success) return null;
@@ -124,7 +129,8 @@ public class BlocksRepository(NpgsqlDataSource dataSource, IUtilityService utili
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand($"SELECT hash FROM blocks WHERE height = {height}", conn);
+        await using var cmd = new NpgsqlCommand("SELECT hash FROM blocks WHERE height = @height", conn);
+        cmd.Parameters.AddWithValue("height", NpgsqlDbType.Integer, height);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         var success = await reader.ReadAsync(cancellationToken);
         if (!success) return null;
@@ -141,8 +147,9 @@ public class BlocksRepository(NpgsqlDataSource dataSource, IUtilityService utili
             SELECT b.height, b.hash, b.strippedsize, b.""size"", b.weight, b.proof_type, b.proofofstakehash, b.progproofofworkhash, b.progpowmixhash, b.randomxproofofworkhash, b.sha256dproofofworkhash, b.proofofworkhash, b.""version"", b.merkleroot, b.""time"", b.mediantime, b.nonce, b.nonce64, b.mixhash, b.bits, b.difficulty, b.chainwork, b.anon_index, b.veil_data_hash, b.prog_header_hash, b.prog_header_hex, b.epoch_number, b.synced, COALESCE(COUNT(t.txid), 0) as txn
             FROM blocks b
             LEFT JOIN transactions t ON t.block_height = b.height
-            WHERE b.hash = {TransformHex(hash)}
+            WHERE b.hash = @hash
             GROUP BY b.height, b.hash, b.strippedsize, b.""size"", b.weight, b.proof_type, b.proofofstakehash, b.progproofofworkhash, b.progpowmixhash, b.randomxproofofworkhash, b.sha256dproofofworkhash, b.proofofworkhash, b.""version"", b.merkleroot, b.""time"", b.mediantime, b.nonce, b.nonce64, b.mixhash, b.bits, b.difficulty, b.chainwork, b.anon_index, b.veil_data_hash, b.prog_header_hash, b.prog_header_hex, b.epoch_number, b.synced;", conn);
+        AddHexParameter(cmd, "hash", hash);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         var success = await reader.ReadAsync(cancellationToken);
         if (!success) return null;
@@ -158,7 +165,8 @@ public class BlocksRepository(NpgsqlDataSource dataSource, IUtilityService utili
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand($"SELECT height FROM blocks WHERE hash = {TransformHex(hash)}", conn);
+        await using var cmd = new NpgsqlCommand("SELECT height FROM blocks WHERE hash = @hash", conn);
+        AddHexParameter(cmd, "hash", hash);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         var success = await reader.ReadAsync(cancellationToken);
         if (!success) return null;
@@ -170,13 +178,35 @@ public class BlocksRepository(NpgsqlDataSource dataSource, IUtilityService utili
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand("INSERT INTO blocks (height,hash,strippedsize,\"size\",weight,proof_type,proofofstakehash,progproofofworkhash,progpowmixhash," +
-                                            "randomxproofofworkhash,sha256dproofofworkhash,proofofworkhash,\"version\",merkleroot,\"time\",mediantime,nonce,nonce64,mixhash," +
-                                            "bits,difficulty,chainwork,anon_index,veil_data_hash,prog_header_hash,prog_header_hex,epoch_number,synced) VALUES (" +
-                                            $"{blockTemplate.height}, {TransformHex(blockTemplate.hash_hex)}, {blockTemplate.strippedsize}, {blockTemplate.size}, {blockTemplate.weight}, {(short)blockTemplate.proof_type}, {TransformHex(blockTemplate.proofofstakehash_hex)}, {TransformHex(blockTemplate.progproofofworkhash_hex)}, {TransformHex(blockTemplate.progpowmixhash_hex)}," +
-                                            $"{TransformHex(blockTemplate.randomxproofofworkhash_hex)}, {TransformHex(blockTemplate.sha256dproofofworkhash_hex)}, {TransformHex(blockTemplate.proofofworkhash_hex)}, {blockTemplate.version}, {TransformHex(blockTemplate.merkleroot_hex)}, {blockTemplate.time}, {blockTemplate.mediantime}, {blockTemplate.nonce}, {blockTemplate.nonce64}, {TransformHex(blockTemplate.mixhash_hex)}," +
-                                            $"{TransformHex(blockTemplate.bits_hex)}, {TransformDouble(blockTemplate.difficulty)}, {TransformHex(blockTemplate.chainwork_hex)}, {blockTemplate.anon_index}, {TransformHex(blockTemplate.veil_data_hash_hex)}, {TransformHex(blockTemplate.prog_header_hash_hex)}, {TransformHex(blockTemplate.prog_header_hex)}, {blockTemplate.epoch_number}, 'false'" +
-                                            ");", conn);
+        await using var cmd = new NpgsqlCommand("INSERT INTO blocks (height, hash, strippedsize, \"size\", weight, proof_type, proofofstakehash, progproofofworkhash, progpowmixhash, randomxproofofworkhash, sha256dproofofworkhash, proofofworkhash, \"version\", merkleroot, \"time\", mediantime, nonce, nonce64, mixhash, bits, difficulty, chainwork, anon_index, veil_data_hash, prog_header_hash, prog_header_hex, epoch_number, synced) " +
+            "VALUES (@height, @hash, @strippedSize, @size, @weight, @proofType, @proofOfStakeHash, @progProofOfWorkHash, @progPowMixHash, @randomXProofOfWorkHash, @sha256dProofOfWorkHash, @proofOfWorkHash, @version, @merkleRoot, @time, @medianTime, @nonce, @nonce64, @mixHash, @bits, @difficulty, @chainWork, @anonIndex, @veilDataHash, @progHeaderHash, @progHeader, @epochNumber, false);", conn);
+        cmd.Parameters.AddWithValue("height", NpgsqlDbType.Integer, blockTemplate.height);
+        AddHexParameter(cmd, "hash", blockTemplate.hash_hex);
+        cmd.Parameters.AddWithValue("strippedSize", NpgsqlDbType.Integer, blockTemplate.strippedsize);
+        cmd.Parameters.AddWithValue("size", NpgsqlDbType.Integer, blockTemplate.size);
+        cmd.Parameters.AddWithValue("weight", NpgsqlDbType.Integer, blockTemplate.weight);
+        cmd.Parameters.AddWithValue("proofType", NpgsqlDbType.Smallint, (short)blockTemplate.proof_type);
+        AddHexParameter(cmd, "proofOfStakeHash", blockTemplate.proofofstakehash_hex);
+        AddHexParameter(cmd, "progProofOfWorkHash", blockTemplate.progproofofworkhash_hex);
+        AddHexParameter(cmd, "progPowMixHash", blockTemplate.progpowmixhash_hex);
+        AddHexParameter(cmd, "randomXProofOfWorkHash", blockTemplate.randomxproofofworkhash_hex);
+        AddHexParameter(cmd, "sha256dProofOfWorkHash", blockTemplate.sha256dproofofworkhash_hex);
+        AddHexParameter(cmd, "proofOfWorkHash", blockTemplate.proofofworkhash_hex);
+        cmd.Parameters.AddWithValue("version", NpgsqlDbType.Integer, blockTemplate.version);
+        AddHexParameter(cmd, "merkleRoot", blockTemplate.merkleroot_hex);
+        cmd.Parameters.AddWithValue("time", NpgsqlDbType.Bigint, blockTemplate.time);
+        cmd.Parameters.AddWithValue("medianTime", NpgsqlDbType.Bigint, blockTemplate.mediantime);
+        cmd.Parameters.AddWithValue("nonce", NpgsqlDbType.Numeric, (decimal)blockTemplate.nonce);
+        cmd.Parameters.AddWithValue("nonce64", NpgsqlDbType.Numeric, (decimal)blockTemplate.nonce64);
+        AddHexParameter(cmd, "mixHash", blockTemplate.mixhash_hex);
+        AddHexParameter(cmd, "bits", blockTemplate.bits_hex);
+        AddDoubleAsByteaParameter(cmd, "difficulty", blockTemplate.difficulty);
+        AddHexParameter(cmd, "chainWork", blockTemplate.chainwork_hex);
+        cmd.Parameters.AddWithValue("anonIndex", NpgsqlDbType.Bigint, blockTemplate.anon_index);
+        AddHexParameter(cmd, "veilDataHash", blockTemplate.veil_data_hash_hex);
+        AddHexParameter(cmd, "progHeaderHash", blockTemplate.prog_header_hash_hex);
+        AddHexParameter(cmd, "progHeader", blockTemplate.prog_header_hex);
+        cmd.Parameters.AddWithValue("epochNumber", NpgsqlDbType.Integer, blockTemplate.epoch_number);
         await cmd.PrepareAsync(cancellationToken);
         return await cmd.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
@@ -185,12 +215,34 @@ public class BlocksRepository(NpgsqlDataSource dataSource, IUtilityService utili
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand("UPDATE blocks " +
-                                            "SET " +
-                                            $"hash={TransformHex(blockTemplate.hash_hex)}, strippedsize={blockTemplate.strippedsize}, \"size\"={blockTemplate.size}, weight={blockTemplate.weight}, proof_type={(short)blockTemplate.proof_type}, proofofstakehash={TransformHex(blockTemplate.proofofstakehash_hex)}, progproofofworkhash={TransformHex(blockTemplate.progproofofworkhash_hex)}, progpowmixhash={TransformHex(blockTemplate.progpowmixhash_hex)}," +
-                                            $"randomxproofofworkhash={TransformHex(blockTemplate.randomxproofofworkhash_hex)}, sha256dproofofworkhash={TransformHex(blockTemplate.sha256dproofofworkhash_hex)}, proofofworkhash={TransformHex(blockTemplate.proofofworkhash_hex)}, \"version\"={blockTemplate.version}, merkleroot={TransformHex(blockTemplate.merkleroot_hex)}, \"time\"={blockTemplate.time}, mediantime={blockTemplate.mediantime}, nonce={blockTemplate.nonce}, nonce64={blockTemplate.nonce64}, mixhash={TransformHex(blockTemplate.mixhash_hex)}," +
-                                            $"bits={TransformHex(blockTemplate.bits_hex)}, difficulty={TransformDouble(blockTemplate.difficulty)}, chainwork={TransformHex(blockTemplate.chainwork_hex)}, anon_index={blockTemplate.anon_index}, veil_data_hash={TransformHex(blockTemplate.veil_data_hash_hex)}, prog_header_hash={TransformHex(blockTemplate.prog_header_hash_hex)}, prog_header_hex={TransformHex(blockTemplate.prog_header_hex)}, epoch_number={blockTemplate.epoch_number}" +
-                                            $" WHERE height = '{height}';", conn);
+        await using var cmd = new NpgsqlCommand("UPDATE blocks SET hash = @hash, strippedsize = @strippedSize, \"size\" = @size, weight = @weight, proof_type = @proofType, proofofstakehash = @proofOfStakeHash, progproofofworkhash = @progProofOfWorkHash, progpowmixhash = @progPowMixHash, randomxproofofworkhash = @randomXProofOfWorkHash, sha256dproofofworkhash = @sha256dProofOfWorkHash, proofofworkhash = @proofOfWorkHash, \"version\" = @version, merkleroot = @merkleRoot, \"time\" = @time, mediantime = @medianTime, nonce = @nonce, nonce64 = @nonce64, mixhash = @mixHash, bits = @bits, difficulty = @difficulty, chainwork = @chainWork, anon_index = @anonIndex, veil_data_hash = @veilDataHash, prog_header_hash = @progHeaderHash, prog_header_hex = @progHeader, epoch_number = @epochNumber WHERE height = @height;", conn);
+        cmd.Parameters.AddWithValue("height", NpgsqlDbType.Integer, height);
+        AddHexParameter(cmd, "hash", blockTemplate.hash_hex);
+        cmd.Parameters.AddWithValue("strippedSize", NpgsqlDbType.Integer, blockTemplate.strippedsize);
+        cmd.Parameters.AddWithValue("size", NpgsqlDbType.Integer, blockTemplate.size);
+        cmd.Parameters.AddWithValue("weight", NpgsqlDbType.Integer, blockTemplate.weight);
+        cmd.Parameters.AddWithValue("proofType", NpgsqlDbType.Smallint, (short)blockTemplate.proof_type);
+        AddHexParameter(cmd, "proofOfStakeHash", blockTemplate.proofofstakehash_hex);
+        AddHexParameter(cmd, "progProofOfWorkHash", blockTemplate.progproofofworkhash_hex);
+        AddHexParameter(cmd, "progPowMixHash", blockTemplate.progpowmixhash_hex);
+        AddHexParameter(cmd, "randomXProofOfWorkHash", blockTemplate.randomxproofofworkhash_hex);
+        AddHexParameter(cmd, "sha256dProofOfWorkHash", blockTemplate.sha256dproofofworkhash_hex);
+        AddHexParameter(cmd, "proofOfWorkHash", blockTemplate.proofofworkhash_hex);
+        cmd.Parameters.AddWithValue("version", NpgsqlDbType.Integer, blockTemplate.version);
+        AddHexParameter(cmd, "merkleRoot", blockTemplate.merkleroot_hex);
+        cmd.Parameters.AddWithValue("time", NpgsqlDbType.Bigint, blockTemplate.time);
+        cmd.Parameters.AddWithValue("medianTime", NpgsqlDbType.Bigint, blockTemplate.mediantime);
+        cmd.Parameters.AddWithValue("nonce", NpgsqlDbType.Numeric, (decimal)blockTemplate.nonce);
+        cmd.Parameters.AddWithValue("nonce64", NpgsqlDbType.Numeric, (decimal)blockTemplate.nonce64);
+        AddHexParameter(cmd, "mixHash", blockTemplate.mixhash_hex);
+        AddHexParameter(cmd, "bits", blockTemplate.bits_hex);
+        AddDoubleAsByteaParameter(cmd, "difficulty", blockTemplate.difficulty);
+        AddHexParameter(cmd, "chainWork", blockTemplate.chainwork_hex);
+        cmd.Parameters.AddWithValue("anonIndex", NpgsqlDbType.Bigint, blockTemplate.anon_index);
+        AddHexParameter(cmd, "veilDataHash", blockTemplate.veil_data_hash_hex);
+        AddHexParameter(cmd, "progHeaderHash", blockTemplate.prog_header_hash_hex);
+        AddHexParameter(cmd, "progHeader", blockTemplate.prog_header_hex);
+        cmd.Parameters.AddWithValue("epochNumber", NpgsqlDbType.Integer, blockTemplate.epoch_number);
         await cmd.PrepareAsync(cancellationToken);
         return await cmd.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
@@ -199,8 +251,9 @@ public class BlocksRepository(NpgsqlDataSource dataSource, IUtilityService utili
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand($"UPDATE blocks SET synced='true' WHERE height={height};", conn);
-        await cmd.PrepareAsync(cancellationToken);
+        await using var cmd = new NpgsqlCommand("UPDATE blocks SET synced = @state WHERE height = @height;", conn);
+        cmd.Parameters.AddWithValue("state", state);
+        cmd.Parameters.AddWithValue("height", height);
         return await cmd.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 }

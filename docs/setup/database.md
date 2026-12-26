@@ -81,8 +81,9 @@ cd ~
 psql -h localhost -U veilusr -d veilexplorer -f "1. blocks.sql"
 psql -h localhost -U veilusr -d veilexplorer -f "2. transactions.sql"
 psql -h localhost -U veilusr -d veilexplorer -f "3. rawtxs.sql"
-# if there other SQL files under /explorer-backend/schemas, they should be imported same way as shown above
-...
+psql -h localhost -U veilusr -d veilexplorer -f "4. query indexes.sql"
 ```
+
+The query-index script is also an upgrade migration for existing databases. Run it once after deploying the updated backend. It builds the composite transaction index concurrently to reduce write blocking; allow the commands to finish before starting the updated application.
 
 Done, now database is ready.

@@ -23,6 +23,9 @@ Edit `.env` and update the following required variables:
 - `VEIL_RPC_USER` - RPC username from your veil.conf
 - `VEIL_RPC_PASSWORD` - RPC password from your veil.conf
 - `VEIL_NODE_URL` - URL to your Veil node RPC endpoint
+- `VEIL_ZMQ_ENABLED` - set to `true` to use optional ZMQ block/mempool notifications (RPC remains required)
+- `VEIL_ZMQ_BLOCK_ENDPOINT` - Veil `zmqpubhashblock` endpoint
+- `VEIL_ZMQ_TRANSACTION_ENDPOINT` - Veil `zmqpubhashtx` endpoint
 
 ### 2. Configure Backend Settings
 
@@ -168,6 +171,9 @@ Key variables:
 | `VEIL_NODE_URL` | Veil RPC endpoint | http://host.docker.internal:5050/ |
 | `VEIL_RPC_USER` | Veil RPC username | veilrpc |
 | `VEIL_RPC_PASSWORD` | Veil RPC password | changeme |
+| `VEIL_ZMQ_ENABLED` | Enable block and transaction notifications | false |
+| `VEIL_ZMQ_BLOCK_ENDPOINT` | Veil block notification endpoint | tcp://127.0.0.1:28332 |
+| `VEIL_ZMQ_TRANSACTION_ENDPOINT` | Veil transaction notification endpoint | tcp://127.0.0.1:28333 |
 | `BACKEND_PORT` | Backend API port | 5000 |
 | `FRONTEND_PORT` | Frontend web port | 3000 |
 | `SITE_URL` | Public URL for the explorer | http://localhost:3000 |

@@ -20,13 +20,17 @@ jobs:
       with:
         dotnet-version: 8.0.x
     - name: Restore dependencies
-      run: dotnet restore ./explorer-backend/explorer-backend.csproj
+      run: dotnet restore ./veil-explorer.sln
     - name: Build
-      run: dotnet build ./explorer-backend/explorer-backend.csproj --no-restore
-    
-    # no tests for now...
-#    - name: Test
-#      run: dotnet test --no-build --verbosity normal
+      run: dotnet build ./veil-explorer.sln --no-restore
+    - name: Test backend
+      run: dotnet test ./veil-explorer.sln --no-build --no-restore --verbosity normal --collect:"XPlat Code Coverage" --settings ./explorer-backend.Tests/coverlet.runsettings
+    - name: Upload backend coverage
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: backend-code-coverage
+        path: explorer-backend.Tests/TestResults/**/coverage.cobertura.xml
     
     # linux builds
     - name: Publish linux-x86_64 (self-contained) release
@@ -117,10 +121,16 @@ jobs:
       run: echo "version=$(cat VERSION.md)" >> $GITHUB_OUTPUT
       id: version
     - run: cd ./explorer-frontend/ && npm ci
+    - name: Test frontend
+      run: cd ./explorer-frontend/ && npm run test:coverage
+    - name: Upload frontend coverage
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: frontend-code-coverage
+        path: explorer-frontend/coverage/
     - name: Publish universal release
       run: cd ./explorer-frontend/ && npm run build --if-present
-    # no tests for now...
-#    - run: npm test
 
     # universal builds
     - name: Publish universal

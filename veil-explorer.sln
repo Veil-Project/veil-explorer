@@ -5,6 +5,8 @@ VisualStudioVersion = 17.5.002.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "explorer-backend", "explorer-backend\explorer-backend.csproj", "{754DDC5A-00F3-4308-9544-F7F27910F375}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ExplorerBackend.Tests", "explorer-backend.Tests\ExplorerBackend.Tests.csproj", "{A4329370-C9E8-4BB9-9A70-EA3B40E8A76C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{754DDC5A-00F3-4308-9544-F7F27910F375}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{754DDC5A-00F3-4308-9544-F7F27910F375}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{754DDC5A-00F3-4308-9544-F7F27910F375}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A4329370-C9E8-4BB9-9A70-EA3B40E8A76C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A4329370-C9E8-4BB9-9A70-EA3B40E8A76C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A4329370-C9E8-4BB9-9A70-EA3B40E8A76C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A4329370-C9E8-4BB9-9A70-EA3B40E8A76C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

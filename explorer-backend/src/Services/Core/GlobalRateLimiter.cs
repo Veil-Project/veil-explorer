@@ -2,10 +2,11 @@ using System.Collections.Concurrent;
 
 namespace ExplorerBackend.Services.Core;
 
-public class GlobalRateLimiter
+public sealed class GlobalRateLimiter(TimeProvider timeProvider)
 {
-    private readonly ConcurrentDictionary<string, Queue<DateTime>> _requestTimestamps = new();
-    private readonly SemaphoreSlim _semaphore = new(1, 1);
+    private static readonly Task<bool> AllowedTask = Task.FromResult(true);
+    private static readonly Task<bool> DeniedTask = Task.FromResult(false);
+    private readonly ConcurrentDictionary<string, RequestBucket> _requestTimestamps = new();
 
     /// <summary>
     /// Checks if a request is allowed based on global rate limiting
@@ -14,36 +15,23 @@ public class GlobalRateLimiter
     /// <param name="maxRequests">Maximum number of requests allowed</param>
     /// <param name="timeWindow">Time window in seconds</param>
     /// <returns>True if request is allowed, false if rate limit exceeded</returns>
-    public async Task<bool> IsAllowedAsync(string key, int maxRequests, int timeWindow)
+    public Task<bool> IsAllowedAsync(string key, int maxRequests, int timeWindow)
     {
-        await _semaphore.WaitAsync();
-        try
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxRequests);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeWindow);
+
+        var bucket = _requestTimestamps.GetOrAdd(key, static _ => new RequestBucket());
+        lock (bucket.SyncRoot)
         {
-            var now = DateTime.UtcNow;
-            var windowStart = now.AddSeconds(-timeWindow);
+            var now = timeProvider.GetUtcNow();
+            RemoveExpired(bucket, now, timeWindow);
 
-            // Get or create the queue for this key
-            var timestamps = _requestTimestamps.GetOrAdd(key, _ => new Queue<DateTime>());
+            if (bucket.Timestamps.Count >= maxRequests)
+                return DeniedTask;
 
-            // Remove expired timestamps
-            while (timestamps.Count > 0 && timestamps.Peek() < windowStart)
-            {
-                timestamps.Dequeue();
-            }
-
-            // Check if limit exceeded
-            if (timestamps.Count >= maxRequests)
-            {
-                return false;
-            }
-
-            // Add current timestamp
-            timestamps.Enqueue(now);
-            return true;
-        }
-        finally
-        {
-            _semaphore.Release();
+            bucket.Timestamps.Enqueue(now);
+            return AllowedTask;
         }
     }
 
@@ -52,11 +40,17 @@ public class GlobalRateLimiter
     /// </summary>
     public int GetRequestCount(string key, int timeWindow)
     {
-        if (!_requestTimestamps.TryGetValue(key, out var timestamps))
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeWindow);
+
+        if (!_requestTimestamps.TryGetValue(key, out var bucket))
             return 0;
 
-        var windowStart = DateTime.UtcNow.AddSeconds(-timeWindow);
-        return timestamps.Count(t => t >= windowStart);
+        lock (bucket.SyncRoot)
+        {
+            RemoveExpired(bucket, timeProvider.GetUtcNow(), timeWindow);
+            return bucket.Timestamps.Count;
+        }
     }
 
     /// <summary>
@@ -64,13 +58,33 @@ public class GlobalRateLimiter
     /// </summary>
     public TimeSpan? GetTimeUntilReset(string key, int timeWindow)
     {
-        if (!_requestTimestamps.TryGetValue(key, out var timestamps) || timestamps.Count == 0)
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeWindow);
+
+        if (!_requestTimestamps.TryGetValue(key, out var bucket))
             return null;
 
-        var oldestTimestamp = timestamps.Peek();
-        var resetTime = oldestTimestamp.AddSeconds(timeWindow);
-        var timeUntilReset = resetTime - DateTime.UtcNow;
+        lock (bucket.SyncRoot)
+        {
+            var now = timeProvider.GetUtcNow();
+            RemoveExpired(bucket, now, timeWindow);
+            if (bucket.Timestamps.Count == 0)
+                return null;
 
-        return timeUntilReset > TimeSpan.Zero ? timeUntilReset : TimeSpan.Zero;
+            return bucket.Timestamps.Peek().AddSeconds(timeWindow) - now;
+        }
+    }
+
+    private static void RemoveExpired(RequestBucket bucket, DateTimeOffset now, int timeWindow)
+    {
+        var windowStart = now.AddSeconds(-timeWindow);
+        while (bucket.Timestamps.Count > 0 && bucket.Timestamps.Peek() <= windowStart)
+            bucket.Timestamps.Dequeue();
+    }
+
+    private sealed class RequestBucket
+    {
+        public object SyncRoot { get; } = new();
+        public Queue<DateTimeOffset> Timestamps { get; } = new();
     }
 }

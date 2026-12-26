@@ -23,12 +23,13 @@ public class BlocksWorker : BackgroundService
     private readonly ChaininfoSingleton _chainInfoSingleton;
     private readonly NodeRequester _nodeRequester;
     private readonly IBlocksService _blocksService;
+    private readonly ZmqNotificationSource _zmqNotificationSource;
 
     private int _rpcLatestSyncedBlock = 0;
 
     public BlocksWorker(ILogger<BlocksWorker> logger, IHubContext<EventsHub> hubContext, IServiceProvider serviceProvider,
         IOptionsMonitor<ExplorerConfig> explorerConfig, ChaininfoSingleton chaininfoSingleton,
-        NodeRequester nodeRequester, IBlocksService blocksService)
+        NodeRequester nodeRequester, IBlocksService blocksService, ZmqNotificationSource zmqNotificationSource)
     {
         _logger = logger;
         _hubContext = hubContext;
@@ -37,6 +38,7 @@ public class BlocksWorker : BackgroundService
         _chainInfoSingleton = chaininfoSingleton;
         _nodeRequester = nodeRequester;
         _blocksService = blocksService;
+        _zmqNotificationSource = zmqNotificationSource;
         _blocksPerBatch = _explorerConfig.CurrentValue.BlocksPerBatch == 0 ? 10 : _explorerConfig.CurrentValue.BlocksPerBatch;
         _blocksOrphanCheck = _explorerConfig.CurrentValue.BlocksOrphanCheck == 0 ? 12 : _explorerConfig.CurrentValue.BlocksOrphanCheck;
         _RPCMode = _explorerConfig.CurrentValue.RPCMode;
@@ -109,8 +111,12 @@ public class BlocksWorker : BackgroundService
                     await DBModeIteration(cancellationToken);
                 }
 
-                // TimeSpan not reuired here since we use milliseconds, still put it there to change in future if required
-                await Task.Delay(TimeSpan.FromMilliseconds(_explorerConfig.CurrentValue.PullBlocksDelay), cancellationToken);
+                var config = _explorerConfig.CurrentValue;
+                if (config.ZmqNotifications?.Enabled == true)
+                    await _zmqNotificationSource.WaitForBlockAsync(
+                        TimeSpan.FromMilliseconds(config.ZmqNotifications.FallbackPollingDelay), cancellationToken);
+                else
+                    await Task.Delay(TimeSpan.FromMilliseconds(config.PullBlocksDelay), cancellationToken);
             }
             catch (OperationCanceledException) { }
             catch (Exception ex)
