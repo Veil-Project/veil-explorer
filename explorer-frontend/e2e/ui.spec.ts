@@ -928,6 +928,43 @@ test("mobile language selection closes the navigation menu", async ({ page }) =>
   await expect(page.getByRole("link", { name: "Блоки", exact: true })).not.toBeVisible();
 });
 
+for (const [code, name, heading] of [
+  ["es", "Español", "Resumen de la red"],
+  ["fr", "Français", "Résumé du réseau"],
+  ["de", "Deutsch", "Netzwerkübersicht"],
+  ["pt", "Português", "Resumo da rede"],
+  ["zh", "简体中文", "网络概览"],
+  ["ja", "日本語", "ネットワーク概要"],
+] as const) {
+  test(`switches to ${name} and retains the language after reload`, async ({ page }) => {
+    await page.goto("/main");
+    await page.getByRole("button", { name: "English", exact: true }).focus();
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${code}/main$`));
+    await expect(page.locator("main h1").first()).toHaveText(heading, { ignoreCase: true });
+    await page.reload();
+    await expect(page.locator("main h1").first()).toHaveText(heading, { ignoreCase: true });
+    await expect(page.locator("html")).toHaveAttribute("lang", new RegExp(`^${code}`, "i"));
+  });
+}
+
+test("the mobile language menu fits its final option without overlapping content", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/main");
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  const japanese = page.locator("#mobile-locales").getByRole("link", { name: "日本語", exact: true });
+  await expect(japanese).toBeVisible();
+  await expect.poll(async () => {
+    const option = await japanese.boundingBox();
+    const main = await page.locator("main").boundingBox();
+    return !!option && !!main && option.y + option.height <= main.y;
+  }).toBe(true);
+  await japanese.click();
+  await expect(page).toHaveURL(/\/ja\/main$/);
+  await expect(page.locator("main h1").first()).toHaveText("ネットワーク概要");
+});
+
 test("main pages fit narrow and desktop viewports", async ({ page }) => {
   test.setTimeout(90000);
   for (const width of [320, 390, 768, 1280]) {
