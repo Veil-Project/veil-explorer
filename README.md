@@ -69,7 +69,7 @@ On production environment it is recommended to use the latest version of the LTS
 - [Veil Node](https://github.com/Veil-Project/veil) - required for backend to pull blockchain information
 - [PostgreSQL 13+](https://www.postgresql.org/download/) - required to run backend
 - [ASP.NET Core 10 runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) - required to run the backend when using a non-self-contained build
-- [NodeJS 20+](https://nodejs.org/en/) - required to run frontend
+- [Node.js 24.15 or later in the 24.x line](https://nodejs.org/en/) - required to run the frontend
 
 ## Installation
 There are basic setup guide that suitable for all supported environments and full setup tutorial wrote for **Ubuntu 20.04**

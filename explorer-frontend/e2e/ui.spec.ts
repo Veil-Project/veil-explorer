@@ -96,6 +96,45 @@ test("network supply handles fractional totals, arbitrary ordering, and missing 
 });
 
 for (const path of ["/main", "/main/blocks"]) {
+  test(`block ages refresh immediately when ${path} becomes visible`, async ({ page }) => {
+    const now = Math.floor(Date.now() / 1000) * 1000;
+    await page.clock.install({ time: new Date(now) });
+    let sendBlock: ((height: number) => void) | undefined;
+    await page.routeWebSocket("**/api/events**", (socket) => {
+      socket.onMessage((message) => {
+        if (typeof message === "string" && message.includes("\"protocol\""))
+          socket.send("{}\u001E");
+      });
+      sendBlock = height => socket.send(`${JSON.stringify({
+        type: 1,
+        target: "blocksUpdated",
+        arguments: [{ height, size: 100, weight: 100, proofType: 5, time: now / 1000, medianTime: now / 1000, txCount: 1 }],
+      })}\u001E`);
+    });
+
+    await page.goto(path);
+    const links = page.locator("main a[href^=\"/main/block-height/\"]");
+    await expect(links.first()).toBeVisible();
+    await expect.poll(() => sendBlock !== undefined).toBe(true);
+    const height = Number((await links.first().textContent())!.trim().replace("#", "")) + 1;
+    sendBlock!(height);
+
+    const row = page.locator(`[id="block-${height}"]`);
+    const desktopAge = row.locator(":scope > div.hidden.md\\:block").nth(1);
+    await expect(desktopAge).toHaveText("0 sec.");
+    await page.clock.fastForward(2000);
+    await expect(desktopAge).toHaveText("2 sec.");
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 100));
+    await page.clock.setFixedTime(new Date(now + 20_000));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(desktopAge).toHaveText("20 sec.");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(row.getByRole("button")).toContainText("20 sec.");
+  });
+}
+
+for (const path of ["/main", "/main/blocks"]) {
   test(`live block updates preserve a unique newest-first list on ${path}`, async ({ page }) => {
     let sendBlock: ((height: number, size: number) => void) | undefined;
     await page.routeWebSocket("**/api/events**", (socket) => {

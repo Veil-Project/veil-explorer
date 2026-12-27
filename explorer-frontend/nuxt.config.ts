@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import process from "node:process";
+
 export default defineNuxtConfig({
   devtools: { enabled: true },
   compatibilityDate: "2025-07-15",

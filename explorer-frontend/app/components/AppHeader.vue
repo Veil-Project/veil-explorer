@@ -11,7 +11,7 @@
   >
     <div class="max-w-full mx-auto pr-3">
       <div class="flex justify-between items-center py-2">
-        <NuxtLink :to="chainPath('/')" class="flex items-center" @click="clearError">
+        <NuxtLink :to="chainPath('/')" class="flex items-center" @click="clearError()">
           <div class="px-3 pr-2">
             <div class="flex items-center">
               <img
@@ -57,7 +57,7 @@
                   underline-offset-14
                   decoration-2
                   hover:text-sky-700 hover:dark:text-sky-400
-                " :class="computeClasses(link)" @click="clearError"
+                " :class="computeClasses(link)" @click="clearError()"
               >
                 {{ link.locale }}
               </NuxtLink>
@@ -133,7 +133,7 @@
                   lang-entry
                   px-2
                   cursor-pointer
-                " @click="clearError"
+                " @click="clearError()"
               >
                 <span class="mr-2">
                   <img

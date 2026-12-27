@@ -13,7 +13,7 @@ export const useFormatting = () => {
       return date.toLocaleDateString(getClientLocaleIgnoreCheck());
     }
     catch {
-      console.log(`[locale failed] is server: ${process.server}, locale: ${getClientLocaleIgnoreCheck()}`);
+      console.log(`[locale failed] is server: ${import.meta.server}, locale: ${getClientLocaleIgnoreCheck()}`);
       return date.toLocaleDateString(fallbackLocale.value.toString());
     }
   };
@@ -26,7 +26,7 @@ export const useFormatting = () => {
       return `${date.toLocaleDateString(getClientLocaleIgnoreCheck())} ${date.toLocaleTimeString(getClientLocaleIgnoreCheck())}`;
     }
     catch {
-      console.log(`[locale failed] server: ${process.server}, locale: ${getClientLocaleIgnoreCheck()}`);
+      console.log(`[locale failed] server: ${import.meta.server}, locale: ${getClientLocaleIgnoreCheck()}`);
       return `${date.toLocaleDateString(fallbackLocale.value.toString())} ${date.toLocaleTimeString(fallbackLocale.value.toString())}`;
     }
   };
@@ -37,7 +37,7 @@ export const useFormatting = () => {
       return date.toLocaleTimeString(getClientLocaleIgnoreCheck());
     }
     catch {
-      console.log(`[locale failed] server: ${process.server}, locale: ${getClientLocaleIgnoreCheck()}`);
+      console.log(`[locale failed] server: ${import.meta.server}, locale: ${getClientLocaleIgnoreCheck()}`);
       return date.toLocaleTimeString(fallbackLocale.value.toString());
     }
   };

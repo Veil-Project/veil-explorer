@@ -20,7 +20,9 @@ const signalR = vi.hoisted(() => {
 });
 
 vi.mock("@microsoft/signalr", () => ({
-  HubConnectionBuilder: vi.fn(() => signalR.builder),
+  HubConnectionBuilder: vi.fn(class {
+    constructor() { return signalR.builder; }
+  }),
   LogLevel: { Error: 4 },
 }));
 

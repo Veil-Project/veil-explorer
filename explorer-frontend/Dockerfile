@@ -1,5 +1,5 @@
 # Build stage
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 
 # Build arguments for environment variables needed at build time
@@ -64,7 +64,7 @@ RUN if [ -f public/fetchtxs.html.tpl ]; then \
 RUN npm run build
 
 # Runtime stage
-FROM node:20-alpine
+FROM node:24-alpine
 WORKDIR /app
 
 # Install curl for healthcheck

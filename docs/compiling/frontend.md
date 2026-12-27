@@ -1,5 +1,5 @@
 # Frontend building
-[NodeJS 20 and npm](https://nodejs.org/en/) required to build frontend.
+[Node.js 24.15 or later in the 24.x line and npm](https://nodejs.org/en/) are required to build the frontend.
 
 ## Setup
 

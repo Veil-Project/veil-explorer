@@ -50,9 +50,9 @@ const route = useRoute();
 const config = useRuntimeConfig();
 
 const page
-    = ((route.params.page as any as number) > 0
-      ? (route.params.page as any as number)
-      : 1) - 1;
+  = ((route.params.page as any as number) > 0
+    ? (route.params.page as any as number)
+    : 1) - 1;
 const currentPage = ref(page + 1);
 
 const getFetchBlockUrl = () => `${getApiPath()}/block`;

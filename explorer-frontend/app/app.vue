@@ -93,11 +93,11 @@ const meta = computed(() => {
     ],
     link: [
       {
-        rel: "icon",
+        rel: "icon" as const,
         href: "/favicon.ico",
       },
       {
-        rel: "preconnect",
+        rel: "preconnect" as const,
         href: "https://fonts.gstatic.com",
       },
       ...(i18nHead.value.link || []),

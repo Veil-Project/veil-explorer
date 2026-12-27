@@ -112,34 +112,34 @@ const props = defineProps<{
   reactivityFix: number;
 }>();
 const config = useRuntimeConfig();
-const watcher = ref(0);
-let isActive = true;
 
 const { chainPath } = useRoutingHelper();
 
 const date = useState("date", () => Date.now());
-let mounted = false;
+const now = ref(date.value);
+let ageTimer: ReturnType<typeof setInterval> | undefined;
+
+const refreshAge = () => {
+  now.value = Date.now();
+};
+
+const refreshVisibleAge = () => {
+  if (!document.hidden)
+    refreshAge();
+};
 
 onMounted(() => {
-  mounted = true;
-  setTimeout(watcherTimer, 0);
+  refreshAge();
+  ageTimer = setInterval(refreshAge, 1000);
+  document.addEventListener("visibilitychange", refreshVisibleAge);
 });
-
-const watcherTimer = () => {
-  if (!isActive)
-    return;
-  watcher.value++;
-  setTimeout(watcherTimer, 1000);
-};
 
 const { getPow } = useBlockchain();
 const { formatDateLocal, formatTimeLocal } = useFormatting();
 const { t } = useI18n();
 
 const getAge = (block: SimplifiedBlock) => {
-  // 0 / watcher - reactivity trigger
-  const reactivity = 0 / watcher.value;
-  const diff = (mounted ? Date.now() : date.value) / 1000 - block.time;
+  const diff = now.value / 1000 - block.time;
 
   const minuteCheck = 60;
   const hourCheck = minuteCheck * 60;
@@ -312,7 +312,8 @@ const blockAppearAnimator = (timestamp: number) => {
 };
 
 onBeforeUnmount(() => {
-  isActive = false;
+  clearInterval(ageTimer);
+  document.removeEventListener("visibilitychange", refreshVisibleAge);
   stopUpdates = true;
 });
 </script>
