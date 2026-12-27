@@ -4,7 +4,7 @@ This guide explains how to deploy the Veil Explorer using Docker and Docker Comp
 
 ## Prerequisites
 
-- Docker Engine 20.10+
+- Docker Engine 20.10+ on Linux (the frontend and backend use host networking)
 - Docker Compose 2.0+
 - Running Veil node with RPC enabled (see [Veil Node Configuration](#veil-node-configuration))
 
@@ -126,7 +126,7 @@ python3 rpcauth.py veilrpc your_secure_password
 ### Important Notes
 
 - **txindex=1 is REQUIRED** - The explorer needs full transaction indexing
-- If you're running Veil node on the same machine as Docker, use `VEIL_NODE_URL=http://host.docker.internal:5050/`
+- If you're running Veil node on the same machine as Docker, use `VEIL_NODE_URL=http://127.0.0.1:5050/`
 - If Veil node is on a different machine, update the URL accordingly and ensure the RPC port is accessible
 - The node must be fully synced before the explorer can function properly
 
@@ -154,7 +154,7 @@ python3 rpcauth.py veilrpc your_secure_password
 ### frontend
 - Nuxt 3 (Vue.js) application
 - Server-side rendering
-- Connects to backend API
+- Uses host networking to connect to the host-networked backend API during server-side rendering
 - Responsive web interface
 
 ## Configuration
@@ -168,7 +168,7 @@ Key variables:
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `POSTGRES_PASSWORD` | PostgreSQL password | changeme |
-| `VEIL_NODE_URL` | Veil RPC endpoint | http://host.docker.internal:5050/ |
+| `VEIL_NODE_URL` | Veil RPC endpoint | http://127.0.0.1:5050/ |
 | `VEIL_RPC_USER` | Veil RPC username | veilrpc |
 | `VEIL_RPC_PASSWORD` | Veil RPC password | changeme |
 | `VEIL_ZMQ_ENABLED` | Enable block and transaction notifications | false |
@@ -177,6 +177,9 @@ Key variables:
 | `BACKEND_PORT` | Backend API port | 5000 |
 | `FRONTEND_PORT` | Frontend web port | 3000 |
 | `SITE_URL` | Public URL for the explorer | http://localhost:3000 |
+
+When changing `FRONTEND_PORT`, also update `FRONTEND_URL` and `SITE_URL` to
+match. Host networking exposes the frontend directly on the host port.
 
 ### Production Deployment
 

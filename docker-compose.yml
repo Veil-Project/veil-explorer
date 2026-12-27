@@ -125,16 +125,13 @@ services:
         max-file: "3"
     container_name: veil-explorer-frontend
     restart: unless-stopped
+    network_mode: host
     depends_on:
       - backend
     environment:
       HOST: 0.0.0.0
-      PORT: 3000
+      PORT: ${FRONTEND_PORT:-3000}
       NODE_ENV: production
-    ports:
-      - "${FRONTEND_PORT:-3000}:3000"
-    networks:
-      - veil-network
 
 volumes:
   postgres_data:

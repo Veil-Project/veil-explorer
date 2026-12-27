@@ -90,6 +90,6 @@ ENV NODE_ENV=production
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
-  CMD curl -f http://localhost:3000/ || exit 1
+  CMD curl -f "http://localhost:${PORT:-3000}/" || exit 1
 
 CMD ["node", ".output/server/index.mjs"]

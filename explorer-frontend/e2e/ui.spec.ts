@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+test("server-side blockchain API can reach the backend", async ({ request }) => {
+  const response = await request.get("/api/getblockchaininfo");
+  expect(response.ok()).toBe(true);
+  expect(await response.json()).toBeTruthy();
+});
+
 test("block height navigation and browser back restore the home page", async ({ page }) => {
   await page.goto("/main");
 
