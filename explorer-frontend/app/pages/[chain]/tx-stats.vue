@@ -28,10 +28,10 @@ const { getApiPath } = useConfigs();
 const config = useRuntimeConfig();
 const pageReady = ref(false);
 
-const fetchStats = async () =>
-  await useFetch<TxStatsResponse>(`${getApiPath()}/txstats`);
-
-const stats = ref((await fetchStats()).data);
+const statsResponse = await useFetch<TxStatsResponse>(`${getApiPath()}/txstats`);
+if (statsResponse.error.value)
+  showError(createError({ statusCode: 500, statusMessage: "Failed to load transaction statistics", cause: statsResponse.error.value }));
+const stats = ref(statsResponse.data);
 
 const getData = (key: string, rate = false) => {
   const emptyData: GraphData = {
@@ -39,7 +39,6 @@ const getData = (key: string, rate = false) => {
     labels: [],
     title: "unknown",
     xaxisTitle: "unknown",
-    xaxisStep: 5,
     yaxisTitle: "unknown",
   };
   if (!pageReady.value || stats.value == null)
@@ -53,7 +52,6 @@ const getData = (key: string, rate = false) => {
     labels: cdataval.labels,
     title: t(`${blocaleKey}Title`),
     xaxisTitle: t(`${blocaleKey}XAxis`),
-    xaxisStep: 5,
     yaxisTitle: t(`${blocaleKey}YAxis`),
   };
   return ret;

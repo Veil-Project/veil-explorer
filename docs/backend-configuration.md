@@ -4,6 +4,9 @@ Backend configured in **appsettings.json**
 
 ## Available parameters
 It's recommended to use appsettings.json.tpl as configuration template, configuration below contains commentaries prefixed with #, which is incorrect in **json** and added only for information.
+
+`Explorer:RPCMode` selects the backend's storage/cache mode. `Explorer:ZmqNotifications` optionally enables ZMQ wake-ups; RPC remains required to fetch block and mempool data. With ZMQ enabled, block indexing continues without a notification delay while catching up; the fallback polling delay applies when no further block is available or an iteration fails.
+
 ```bash
 {
   "ConnectionStrings": {
@@ -73,6 +76,14 @@ It's recommended to use appsettings.json.tpl as configuration template, configur
       # veil node rpc credentials
       "Username": "[noderpc_username]",
       "Password": "[noderpc_password]"
+    },
+    # Optional: wake block and mempool workers from Veil node ZMQ events while keeping RPC as the data source
+    "ZmqNotifications": {
+      "Enabled": false,
+      "BlockEndpoint": "tcp://127.0.0.1:28332",
+      "TransactionEndpoint": "tcp://127.0.0.1:28333",
+      # periodic RPC refresh is retained to recover notifications missed during disconnects
+      "FallbackPollingDelay": 30000
     },
     "ScanTxOutsetQueue": {
       # capacity of balances queue

@@ -1,4 +1,5 @@
 using Npgsql;
+using NpgsqlTypes;
 using ExplorerBackend.Services.Core;
 
 namespace ExplorerBackend.Persistence.Repositories;
@@ -11,7 +12,8 @@ public class RawTxsRepository(NpgsqlDataSource dataSource, IUtilityService utili
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand($"SELECT \"data\" FROM rawtxs WHERE txid = {TransformHex(txid)}", conn);
+        await using var cmd = new NpgsqlCommand("SELECT \"data\" FROM rawtxs WHERE txid = @txid", conn);
+        AddHexParameter(cmd, "txid", txid);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         var success = await reader.ReadAsync(cancellationToken);
         if (!success) return null;
@@ -21,15 +23,16 @@ public class RawTxsRepository(NpgsqlDataSource dataSource, IUtilityService utili
 
     public async Task<Dictionary<string, byte[]>?> GetTransactionsByIdsAsync(List<string> txids, CancellationToken cancellationToken = default)
     {
+        if (txids.Count == 0)
+            return [];
+
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        var query = $"txid = {TransformHex(txids[0])}";
-        if(txids.Count > 1)
-            txids.Skip(1).ToList().ForEach(txid => query += $" OR txid = {TransformHex(txid)}");
-
         var result = new Dictionary<string, byte[]>();
-        using (var cmd = new NpgsqlCommand($"SELECT txid, \"data\" FROM rawtxs WHERE {query}", conn))
+        using (var cmd = new NpgsqlCommand("SELECT txid, \"data\" FROM rawtxs WHERE txid = ANY(@txids)", conn))
         {
+            var byteTxids = txids.Select(TransformHexToByteArray).ToArray();
+            cmd.Parameters.AddWithValue("txids", NpgsqlDbType.Array | NpgsqlDbType.Bytea, byteTxids);
             await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {
@@ -45,8 +48,11 @@ public class RawTxsRepository(NpgsqlDataSource dataSource, IUtilityService utili
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand($"INSERT INTO rawtxs (txid,\"data\") VALUES ({TransformHex(txid_hex)}, {TransformHex(data_hex)});", conn);
+        await using var cmd = new NpgsqlCommand("INSERT INTO rawtxs (txid,\"data\") VALUES (@txid, @data);", conn);
+        AddHexParameter(cmd, "txid", txid_hex);
+        AddHexParameter(cmd, "data", data_hex);
         await cmd.PrepareAsync(cancellationToken);
         return await cmd.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
+
 }

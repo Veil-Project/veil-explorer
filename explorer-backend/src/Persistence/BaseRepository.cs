@@ -1,4 +1,5 @@
 using Npgsql;
+using NpgsqlTypes;
 using ExplorerBackend.Services.Core;
 
 namespace ExplorerBackend.Persistence;
@@ -7,15 +8,22 @@ public class BaseRepository(IUtilityService utilityService)
 {
     private readonly IUtilityService _utilityService = utilityService;
 
-    protected string? TransformDouble(double input) => TransformHex(BitConverter.ToString(BitConverter.GetBytes(input)).Replace("-", "").ToLowerInvariant());
-
-    protected string? TransformHex(string? hexInput)
+    protected void AddHexParameter(NpgsqlCommand command, string name, string? hexInput)
     {
-        if (string.IsNullOrEmpty(hexInput)) return "NULL";
+        var value = TransformHexToByteArray(hexInput);
+        command.Parameters.Add(name, NpgsqlDbType.Bytea).Value = (object?)value ?? DBNull.Value;
+    }
+
+    protected byte[]? TransformHexToByteArray(string? hexInput)
+    {
+        if (string.IsNullOrEmpty(hexInput)) return null;
         if (!_utilityService.VerifyHex(hexInput)) throw new Exception("invalid HEX value");
 
-        return $@"'\x{hexInput}'::bytea";
+        return Convert.FromHexString(hexInput);
     }
+
+    protected static void AddDoubleAsByteaParameter(NpgsqlCommand command, string name, double value) =>
+        command.Parameters.Add(name, NpgsqlDbType.Bytea).Value = BitConverter.GetBytes(value);
 
     protected async Task<double> ReadDoubleFromByteaAsync(NpgsqlDataReader reader, int ordinal, CancellationToken cancellationToken = default)
     {

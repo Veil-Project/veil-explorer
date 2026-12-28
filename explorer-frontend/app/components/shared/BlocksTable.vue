@@ -25,13 +25,19 @@
       </NuxtLink>
     </div>
     <button
-      :aria-label="t('Blocks.Expand')" class="flex justify-end items-center md:hidden"
+      :aria-label="t(openedBlock.includes(val.height) ? 'Blocks.Collapse' : 'Blocks.Expand')"
+      :aria-expanded="openedBlock.includes(val.height)" :aria-controls="`block-details-${val.height}`"
+      class="flex justify-end items-center md:hidden"
       @click="toggleBlockInfo(val)"
     >
       <span>{{ getAge(val) }}</span>
-      <ChevronDownIcon class="h-5 w-5 text-sky-700 dark:text-sky-400" />
+      <ChevronUpIcon v-if="openedBlock.includes(val.height)" class="h-5 w-5 text-sky-700 dark:text-sky-400" />
+      <ChevronDownIcon v-else class="h-5 w-5 text-sky-700 dark:text-sky-400" />
     </button>
-    <div v-if="openedBlock.includes(val.height)" class="md:hidden grid grid-cols-2 col-span-2">
+    <div
+      v-show="openedBlock.includes(val.height)" :id="`block-details-${val.height}`"
+      class="md:hidden grid grid-cols-2 col-span-2"
+    >
       <div>{{ t("Blocks.Timestamp") }}</div>
       <div class="text-right">
         <div>{{ formatDateLocal(val.time) }}</div>
@@ -97,7 +103,7 @@
 
 <script setup lang="ts">
 import type { SimplifiedBlock } from "@/models/API/SimplifiedBlock";
-import { ChevronDownIcon/* , ChevronUpIcon */ } from "@heroicons/vue/24/solid";
+import { ChevronDownIcon, ChevronUpIcon } from "@heroicons/vue/24/solid";
 import { useBlockchain } from "@/composables/Blockchain";
 import { useFormatting } from "@/composables/Formatting";
 
@@ -106,34 +112,34 @@ const props = defineProps<{
   reactivityFix: number;
 }>();
 const config = useRuntimeConfig();
-const watcher = ref(0);
-let isActive = true;
 
 const { chainPath } = useRoutingHelper();
 
 const date = useState("date", () => Date.now());
-let mounted = false;
+const now = ref(date.value);
+let ageTimer: ReturnType<typeof setInterval> | undefined;
+
+const refreshAge = () => {
+  now.value = Date.now();
+};
+
+const refreshVisibleAge = () => {
+  if (!document.hidden)
+    refreshAge();
+};
 
 onMounted(() => {
-  mounted = true;
-  setTimeout(watcherTimer, 0);
+  refreshAge();
+  ageTimer = setInterval(refreshAge, 1000);
+  document.addEventListener("visibilitychange", refreshVisibleAge);
 });
-
-const watcherTimer = () => {
-  if (!isActive)
-    return;
-  watcher.value++;
-  setTimeout(watcherTimer, 1000);
-};
 
 const { getPow } = useBlockchain();
 const { formatDateLocal, formatTimeLocal } = useFormatting();
 const { t } = useI18n();
 
 const getAge = (block: SimplifiedBlock) => {
-  // 0 / watcher - reactivity trigger
-  const reactivity = 0 / watcher.value;
-  const diff = (mounted ? Date.now() : date.value) / 1000 - block.time;
+  const diff = now.value / 1000 - block.time;
 
   const minuteCheck = 60;
   const hourCheck = minuteCheck * 60;
@@ -306,7 +312,8 @@ const blockAppearAnimator = (timestamp: number) => {
 };
 
 onBeforeUnmount(() => {
-  isActive = false;
+  clearInterval(ageTimer);
+  document.removeEventListener("visibilitychange", refreshVisibleAge);
   stopUpdates = true;
 });
 </script>

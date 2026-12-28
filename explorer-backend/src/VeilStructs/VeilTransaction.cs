@@ -272,7 +272,7 @@ public class Script
             //    pvchRet->assign(pc, pc + nSize);
             pvchRet = new byte[nSize];
             Array.Copy(Hash, pc, pvchRet, 0, nSize);
-            //pc += (int)nSize;
+            pc += (int)nSize;
         }
 
         opcodeRet = opcode;

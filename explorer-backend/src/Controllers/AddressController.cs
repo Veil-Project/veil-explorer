@@ -118,15 +118,9 @@ public class AddressController(IOptions<APIConfig> apiConfig, IUtilityService ut
                     {
                         try
                         {
-                            var ver = (byte)0;
-                            //var isP2PKH = (byte)0;
-                            //var mainnet = false;
-
-                            var bech = new Bech32Encoder(null);
-                            var bechData = bech.Decode(reqAddr, out ver);
-
-                            //var bechData = Bech32Converter.DecodeBech32(reqAddr, out ver, out isP2PKH, out mainnet);
-                            response.Version = ver;
+                            var bechData = new Converters().Decode(reqAddr).Item2;
+                            if (bechData is { Length: > 0 })
+                                response.Version = bechData[0];
                         }
                         catch
                         {

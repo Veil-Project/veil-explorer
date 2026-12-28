@@ -1,6 +1,9 @@
 using Npgsql;
+using NpgsqlTypes;
+using System.Data;
 using ExplorerBackend.Models.Data;
 using ExplorerBackend.Services.Core;
+using ExplorerBackend.VeilStructs;
 
 namespace ExplorerBackend.Persistence.Repositories;
 
@@ -24,7 +27,8 @@ public class TransactionsRepository(NpgsqlDataSource dataSource, IUtilityService
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand($"SELECT * FROM transactions WHERE txid = {TransformHex(txid)}", conn);
+        await using var cmd = new NpgsqlCommand("SELECT * FROM transactions WHERE txid = @txid", conn);
+        AddHexParameter(cmd, "txid", txid);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         var success = await reader.ReadAsync(cancellationToken);
         if (!success) return null;
@@ -37,7 +41,8 @@ public class TransactionsRepository(NpgsqlDataSource dataSource, IUtilityService
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand($"SELECT t.txid, t.hash, t.\"version\", t.\"size\", t.vsize, t.weight, t.locktime, t.block_height, r.\"data\" FROM transactions as t INNER JOIN rawtxs r ON t.txid = r.txid  WHERE t.txid = {TransformHex(txid)};", conn);
+        await using var cmd = new NpgsqlCommand("SELECT t.txid, t.hash, t.\"version\", t.\"size\", t.vsize, t.weight, t.locktime, t.block_height, r.\"data\" FROM transactions AS t INNER JOIN rawtxs AS r ON t.txid = r.txid WHERE t.txid = @txid;", conn);
+        AddHexParameter(cmd, "txid", txid);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
 
         var success = await reader.ReadAsync(cancellationToken);
@@ -67,10 +72,35 @@ public class TransactionsRepository(NpgsqlDataSource dataSource, IUtilityService
     public async Task<List<TransactionExtended>?> GetTransactionsForBlockAsync(int blockHeight, int offset, int count, bool fetchAll, CancellationToken cancellationToken = default)
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var snapshot = await conn.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
 
-        var addition = fetchAll ? "" : $" OFFSET {offset} LIMIT {count}";
+        // A basecoin has exactly one input with a zero previous hash. Filter on that
+        // serialized prefix, then use the transaction decoder to exclude zerocoin spends.
+        string? basecoinId = null;
+        await using (var candidates = new NpgsqlCommand("SELECT t.txid, r.\"data\" FROM transactions AS t INNER JOIN rawtxs AS r ON t.txid = r.txid WHERE t.block_height = @blockHeight AND substring(r.\"data\" from 8 for 33) = decode('01' || repeat('00', 32), 'hex') ORDER BY t.txid;", conn, snapshot))
+        {
+            candidates.Parameters.AddWithValue("blockHeight", NpgsqlDbType.Integer, blockHeight);
+            await using var candidateReader = await candidates.ExecuteReaderAsync(cancellationToken);
+            while (await candidateReader.ReadAsync(cancellationToken))
+            {
+                var data = await ReadByteaAsync(candidateReader, 1, cancellationToken);
+                if (VeilSerialization.Deserialize<VeilTransaction>(data!, 0).IsBasecoin())
+                {
+                    basecoinId = await ReadHexFromByteaAsync(candidateReader, 0, cancellationToken);
+                    break;
+                }
+            }
+        }
 
-        await using var cmd = new NpgsqlCommand($"SELECT t.txid, t.hash, t.\"version\", t.\"size\", t.vsize, t.weight, t.locktime, t.block_height, r.\"data\" FROM transactions as t INNER JOIN rawtxs r ON t.txid = r.txid  WHERE t.block_height = {blockHeight}{addition};", conn);
+        var paging = fetchAll ? "" : " OFFSET @offset LIMIT @count";
+        await using var cmd = new NpgsqlCommand($"SELECT t.txid, t.hash, t.\"version\", t.\"size\", t.vsize, t.weight, t.locktime, t.block_height, r.\"data\" FROM transactions AS t INNER JOIN rawtxs AS r ON t.txid = r.txid WHERE t.block_height = @blockHeight ORDER BY (t.txid = @basecoin) DESC NULLS LAST, t.txid{paging};", conn, snapshot);
+        cmd.Parameters.AddWithValue("blockHeight", NpgsqlDbType.Integer, blockHeight);
+        AddHexParameter(cmd, "basecoin", basecoinId);
+        if (!fetchAll)
+        {
+            cmd.Parameters.AddWithValue("offset", NpgsqlDbType.Integer, offset);
+            cmd.Parameters.AddWithValue("count", NpgsqlDbType.Integer, count);
+        }
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         var txs = new List<TransactionExtended>();
 
@@ -102,7 +132,8 @@ public class TransactionsRepository(NpgsqlDataSource dataSource, IUtilityService
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand($"SELECT txid FROM transactions WHERE txid = {TransformHex(txid)}", conn);
+        await using var cmd = new NpgsqlCommand("SELECT txid FROM transactions WHERE txid = @txid", conn);
+        AddHexParameter(cmd, "txid", txid);
         await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
         var success = await reader.ReadAsync(cancellationToken);
         if (!success) return null;
@@ -114,7 +145,8 @@ public class TransactionsRepository(NpgsqlDataSource dataSource, IUtilityService
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand($"DELETE FROM transactions WHERE block_height = {blockHeight};", conn);
+        await using var cmd = new NpgsqlCommand("DELETE FROM transactions WHERE block_height = @blockHeight;", conn);
+        cmd.Parameters.AddWithValue("blockHeight", NpgsqlDbType.Integer, blockHeight);
         return await cmd.ExecuteNonQueryAsync(cancellationToken) > 0;
     }
 
@@ -122,8 +154,15 @@ public class TransactionsRepository(NpgsqlDataSource dataSource, IUtilityService
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
 
-        await using var cmd = new NpgsqlCommand("INSERT INTO transactions (txid,hash,\"version\",\"size\",vsize,weight,locktime,block_height) VALUES (" +
-            $"{TransformHex(txTemplate.txid_hex)}, {TransformHex(txTemplate.hash_hex)}, {txTemplate.version}, {txTemplate.size}, {txTemplate.vsize}, {txTemplate.weight}, {txTemplate.locktime}, {txTemplate.block_height});", conn);
+        await using var cmd = new NpgsqlCommand("INSERT INTO transactions (txid, hash, \"version\", \"size\", vsize, weight, locktime, block_height) VALUES (@txid, @hash, @version, @size, @vsize, @weight, @locktime, @blockHeight);", conn);
+        AddHexParameter(cmd, "txid", txTemplate.txid_hex);
+        AddHexParameter(cmd, "hash", txTemplate.hash_hex);
+        cmd.Parameters.AddWithValue("version", NpgsqlDbType.Integer, txTemplate.version);
+        cmd.Parameters.AddWithValue("size", NpgsqlDbType.Integer, txTemplate.size);
+        cmd.Parameters.AddWithValue("vsize", NpgsqlDbType.Integer, txTemplate.vsize);
+        cmd.Parameters.AddWithValue("weight", NpgsqlDbType.Integer, txTemplate.weight);
+        cmd.Parameters.AddWithValue("locktime", NpgsqlDbType.Bigint, txTemplate.locktime);
+        cmd.Parameters.AddWithValue("blockHeight", NpgsqlDbType.Integer, txTemplate.block_height);
         await cmd.PrepareAsync(cancellationToken);
         return await cmd.ExecuteNonQueryAsync(cancellationToken) > 0;
     }

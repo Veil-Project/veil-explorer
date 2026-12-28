@@ -1,6 +1,6 @@
 <template>
   <div>
-    <canvas ref="ctxRef" />
+    <canvas ref="ctxRef" role="img" :aria-label="props.data.title" />
   </div>
 </template>
 
@@ -8,14 +8,16 @@
 import type { ChartOptions } from "chart.js";
 import type { GraphData } from "@/models/System/GraphData";
 import { Chart } from "chart.js";
+import { useThemeState } from "@/composables/States";
 
 const props = defineProps<{
   data: GraphData;
 }>();
 
 const ctxRef = ref<HTMLCanvasElement | null>(null);
+const themeState = useThemeState();
 
-watch(props, (np) => {
+watch([() => props.data, themeState], () => {
   if (chart == null)
     return;
   chart.options = getChartOptions();
@@ -24,6 +26,7 @@ watch(props, (np) => {
 
 let chart: Chart | null = null;
 const getChartOptions = (): ChartOptions => {
+  const textColor = themeState.value === "dark" ? "#d1d5db" : "#374151";
   return {
     responsive: true,
     maintainAspectRatio: true,
@@ -31,6 +34,7 @@ const getChartOptions = (): ChartOptions => {
       title: {
         display: true,
         text: props.data.title,
+        color: textColor,
       },
       legend: {
         display: false,
@@ -48,9 +52,11 @@ const getChartOptions = (): ChartOptions => {
         title: {
           display: true,
           text: props.data.xaxisTitle,
+          color: textColor,
         },
         ticks: {
-          stepSize: props.data.xaxisStep,
+          maxTicksLimit: 12,
+          color: textColor,
         },
       },
       y: {
@@ -58,19 +64,9 @@ const getChartOptions = (): ChartOptions => {
         title: {
           display: true,
           text: props.data.yaxisTitle,
+          color: textColor,
         },
-        ticks: {
-          callback(value, index, values) {
-            const numValue
-              = typeof value == "string" ? Number.parseFloat(value) : value;
-            if (numValue > 1000000) {
-              return `${(numValue / 1000000).toLocaleString()}M`;
-            }
-            else {
-              return Number.parseFloat(numValue.toFixed(3)).toString();
-            }
-          },
-        },
+        ticks: { color: textColor },
       },
     },
   };

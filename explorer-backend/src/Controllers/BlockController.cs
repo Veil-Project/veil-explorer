@@ -82,7 +82,7 @@ public class BlockController(IOptions<APIConfig> apiConfig, IBlocksDataService b
             if (block.tx is null)
                 rtxs = await _transactionsDataService.GetTransactionsForBlockAsync(block.height, body.Offset, body.Count, false, cancellationToken);
             else
-                rtxs = _transactionsDataService.ToTransactionExtended(block.tx, block.height);
+                rtxs = _transactionsDataService.ToTransactionExtended(block.tx.Skip(body.Offset).Take(body.Count).ToList(), block.height);
 
             if (rtxs != null)
             {

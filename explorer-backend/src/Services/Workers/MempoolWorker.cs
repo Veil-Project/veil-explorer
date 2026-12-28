@@ -6,8 +6,8 @@ using ExplorerBackend.Services.Core;
 
 namespace ExplorerBackend.Services.Workers;
 
-public class MempoolWorker(ILogger<MempoolWorker> logger, IOptionsMonitor<ExplorerConfig> explorerConfig, IHttpClientFactory httpClientFactory,
-    ChaininfoSingleton chaininfoSingleton, NodeRequester nodeRequester) : BackgroundService
+public class MempoolWorker(ILogger<MempoolWorker> logger, IOptionsMonitor<ExplorerConfig> explorerConfig,
+    ChaininfoSingleton chaininfoSingleton, NodeRequester nodeRequester, ZmqNotificationSource zmqNotificationSource) : BackgroundService
 {
     private readonly ILogger _logger = logger;
     private readonly IOptionsMonitor<ExplorerConfig> _explorerConfig = explorerConfig;
@@ -38,16 +38,25 @@ public class MempoolWorker(ILogger<MempoolWorker> logger, IOptionsMonitor<Explor
                     _chainInfoSingleton.UnconfirmedTxs = unconfirmedTxs;
                 }
 
-                // TimeSpan not reuired here since we use milliseconds, still put it there to change in future if required
-                await Task.Delay(TimeSpan.FromMilliseconds(_explorerConfig.CurrentValue.PullMempoolDelay), cancellationToken);
+                await WaitForNextUpdateAsync(cancellationToken);
             }
             catch (OperationCanceledException) { }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Can't handle mempool info");
                 // Add delay on error to prevent tight retry loops when node is unavailable
-                await Task.Delay(TimeSpan.FromMilliseconds(_explorerConfig.CurrentValue.PullMempoolDelay), cancellationToken);
+                await WaitForNextUpdateAsync(cancellationToken);
             }
         }
+    }
+
+    private Task WaitForNextUpdateAsync(CancellationToken cancellationToken)
+    {
+        var config = _explorerConfig.CurrentValue;
+        if (config.ZmqNotifications?.Enabled == true)
+            return zmqNotificationSource.WaitForMempoolUpdateAsync(
+                TimeSpan.FromMilliseconds(config.ZmqNotifications.FallbackPollingDelay), cancellationToken);
+
+        return Task.Delay(TimeSpan.FromMilliseconds(config.PullMempoolDelay), cancellationToken);
     }
 }

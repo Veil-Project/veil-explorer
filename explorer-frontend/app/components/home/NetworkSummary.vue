@@ -10,7 +10,7 @@
           <span>{{ t("NetworkSummary.LastIndexedBlock") }}</span>
         </div>
         <div class="text-right">
-          {{ blockchainData?.blocks ?? t("Core.NoData") }}
+          {{ backgroundData?.currentSyncedBlock ?? t("Core.NoData") }}
         </div>
       </div>
       <div class="flex justify-between mb-2">
@@ -106,7 +106,7 @@
           <span
             v-if="backgroundData != null
               && backgroundData.algoStats != null
-              && backgroundData.algoStats.pos
+              && backgroundData.algoStats.pos != null
             "
           >{{ backgroundData?.algoStats?.pos }} ({{
             calculateBlocksplit(backgroundData?.algoStats?.pos)
@@ -122,7 +122,7 @@
           <span
             v-if="backgroundData != null
               && backgroundData.algoStats != null
-              && backgroundData.algoStats.progpow
+              && backgroundData.algoStats.progpow != null
             "
           >{{ backgroundData?.algoStats?.progpow }} ({{
             calculateBlocksplit(backgroundData?.algoStats?.progpow)
@@ -138,7 +138,7 @@
           <span
             v-if="backgroundData != null
               && backgroundData.algoStats != null
-              && backgroundData.algoStats.randomx
+              && backgroundData.algoStats.randomx != null
             "
           >{{ backgroundData?.algoStats?.randomx }} ({{
             calculateBlocksplit(backgroundData?.algoStats?.randomx)
@@ -182,38 +182,19 @@
           }}</span>
         </div>
         <div class="text-right">
-          <span
-            v-if="blockchainData != null && blockchainData.zerocoinsupply != null
-            "
-          >{{ calculateZerocoinTotal() }} ({{
-            (
-              (parseInt(calculateZerocoinTotal())
-                / (blockchainData.moneysupply / supplyDelimiter))
-              * 100
-            ).toFixed(2)
-          }}%)</span>
+          <span v-if="zerocoinTotal != null">{{ (zerocoinTotal / supplyDelimiter).toFixed(2) }} ({{ supplyPercentage(zerocoinTotal) }})</span>
           <span v-else>{{ t("Core.NoData") }}</span>
         </div>
       </div>
       <div v-if="blockchainData != null && blockchainData.zerocoinsupply != null">
         <div
-          v-for="(val, index) in blockchainData.zerocoinsupply.slice(
-            0,
-            blockchainData.zerocoinsupply.length - 1,
-          )" :key="`denom-${index}`" class="flex justify-between mb-2"
+          v-for="(val, index) in zerocoinDenominations" :key="`denom-${index}`" class="flex justify-between mb-2"
         >
           <div class="flex items-center">
             <ChartPieIcon class="h-5 w-5 mr-2 text-sky-700 dark:text-sky-400" /><span>{{ val.denom }}-denom</span>
           </div>
           <div class="text-right">
-            {{ (val.amount / supplyDelimiter).toFixed(2) }} ({{
-              (
-                (val.amount
-                  / supplyDelimiter
-                  / (blockchainData?.moneysupply / supplyDelimiter))
-                * 100
-              ).toFixed(2)
-            }}%)
+            {{ (val.amount / supplyDelimiter).toFixed(2) }} ({{ supplyPercentage(val.amount) }})
           </div>
         </div>
       </div>
@@ -259,20 +240,21 @@ const getSize = () => {
 };
 
 const calculateBlocksplit = (val: number) => {
-  const overall
-    = backgroundData.value?.algoStats?.pos!
-      + backgroundData.value?.algoStats?.progpow!
-      + backgroundData.value?.algoStats?.randomx!
-      + backgroundData.value?.algoStats?.sha256d!;
-  return ((val / overall) * 100).toFixed(2);
+  const stats = backgroundData.value?.algoStats;
+  const overall = (stats?.pos ?? 0) + (stats?.progpow ?? 0) + (stats?.randomx ?? 0) + (stats?.sha256d ?? 0);
+  return overall === 0 ? "0.00" : ((val / overall) * 100).toFixed(2);
 };
 
-const calculateZerocoinTotal = () =>
-  (
-    (blockchainData.value?.zerocoinsupply?.filter(
-      filter => filter.denom === "total",
-    )[0]!.amount ?? 0) / supplyDelimiter.value
-  ).toFixed(2);
+const zerocoinTotal = computed(() =>
+  blockchainData.value?.zerocoinsupply?.find(entry => entry.denom === "total")?.amount,
+);
+const zerocoinDenominations = computed(() =>
+  blockchainData.value?.zerocoinsupply?.filter(entry => entry.denom !== "total") ?? [],
+);
+const supplyPercentage = (amount: number) => {
+  const total = blockchainData.value?.moneysupply;
+  return total ? `${((amount / total) * 100).toFixed(2)}%` : t("Core.NoData");
+};
 </script>
 
 <style scoped>

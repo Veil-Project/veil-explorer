@@ -30,6 +30,10 @@ node_modules/
 .nuxt/
 .output/
 dist/
+coverage/
+**/TestResults/
+playwright-report/
+test-results/
 
 # IDEs
 .vscode/
@@ -45,6 +49,8 @@ Thumbs.db
 # Build outputs
 explorer-backend/bin/
 explorer-backend/obj/
+explorer-backend.Tests/bin/
+explorer-backend.Tests/obj/
 explorer-backend/output/
 
 # SSH keys

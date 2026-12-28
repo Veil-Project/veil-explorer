@@ -12,6 +12,7 @@ export default () => {
       Description: "Explore veil blocks",
     },
     Expand: "Expand",
+    Collapse: "Collapse",
     Title: "Blocks",
     SortDesc: "Newest",
     SortAsc: "Oldest",

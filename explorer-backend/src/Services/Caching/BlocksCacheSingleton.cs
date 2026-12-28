@@ -82,10 +82,10 @@ public class BlocksCacheSingleton
     public async Task<GetBlockResult?> GetCachedBlockAsync(string hash, CancellationToken ct)
     {
         var db = _cache.GetDatabase();
-        var rawBlock = await db.StringGetAsync(hash);
+        string? rawBlock = await db.StringGetAsync(hash);
         if (string.IsNullOrWhiteSpace(rawBlock)) return null;
 
-        return JsonSerializer.Deserialize<GetBlockResult>(rawBlock!);
+        return JsonSerializer.Deserialize<GetBlockResult>(rawBlock);
     }
 
     public async Task<GetBlockResult?> GetCachedBlockByHeightAsync(string height, CancellationToken ct)
@@ -98,10 +98,10 @@ public class BlocksCacheSingleton
 
         // Get the block data by hash
         string? hash = blockHash;
-        var rawBlock = await db.StringGetAsync(hash);
+        string? rawBlock = await db.StringGetAsync(hash);
         if (string.IsNullOrWhiteSpace(rawBlock)) return null;
 
-        return JsonSerializer.Deserialize<GetBlockResult>(rawBlock!);
+        return JsonSerializer.Deserialize<GetBlockResult>(rawBlock);
     }
 
     public async Task UpdateCachedDataAsync(string height, string newHash, GetBlockResult newData, CancellationToken ct = default)

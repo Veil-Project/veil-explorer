@@ -8,7 +8,7 @@ Required OS: **ubuntu 22.04+**
 Recommended OS: **ubuntu 22.04 LTS**
 
 Required Software:
-1. [NodeJS 20+](https://nodejs.org/en/)
+1. [Node.js 24.15 or later in the 24.x line](https://nodejs.org/en/)
 
 ## Update packges
 ```bash
@@ -16,10 +16,10 @@ sudo apt update
 sudo apt upgrade
 ```
 
-## Install NodeJS 20
+## Install Node.js 24
 ```bash
 # add nodesource PPA
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash -
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo bash -
 # install nodejs
 sudo apt install nodejs
 ```

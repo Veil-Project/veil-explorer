@@ -40,6 +40,8 @@
 import type { BlockResponse } from "@/models/API/BlockResponse";
 import { useUI } from "@/composables/UI";
 
+definePageMeta({ middleware: "pagination" });
+
 const { t } = useI18n();
 const { getApiPath } = useConfigs();
 const { scrollToAnimated } = useUI();
@@ -48,9 +50,9 @@ const route = useRoute();
 const config = useRuntimeConfig();
 
 const page
-    = ((route.params.page as any as number) > 0
-      ? (route.params.page as any as number)
-      : 1) - 1;
+  = ((route.params.page as any as number) > 0
+    ? (route.params.page as any as number)
+    : 1) - 1;
 const currentPage = ref(page + 1);
 
 const getFetchBlockUrl = () => `${getApiPath()}/block`;
@@ -62,7 +64,14 @@ const getFetchBlockBody = () => {
   };
 };
 
-const blockData = ref((await useFetch<BlockResponse>(getFetchBlockUrl(), { method: "POST", body: getFetchBlockBody() })).data);
+const blockResponse = await useFetch<BlockResponse>(getFetchBlockUrl(), { method: "POST", body: getFetchBlockBody() });
+if (blockResponse.error.value?.statusCode === 400)
+  await navigateTo(chainPath("/search/notfound"));
+else if (blockResponse.error.value)
+  showError(createError({ statusCode: 500, statusMessage: "Failed to load block", cause: blockResponse.error.value }));
+else if (!blockResponse.data.value?.found)
+  await navigateTo(chainPath("/search/notfound"));
+const blockData = ref(blockResponse.data);
 const blockHeight = computed(
   () => blockData.value?.block?.height ?? t("Core.NoData"),
 );
@@ -86,10 +95,7 @@ const selectPage = async (pg: number) => {
   );
 
   const link = buildRouteTemplate().replace("{page}", pg.toString());
-  currentPage.value = pg;
-  window.history.replaceState({}, "", link);
-  const blockInfoLocal = await $fetch<BlockResponse>(getFetchBlockUrl(), { method: "POST", body: getFetchBlockBody() });
-  blockData.value = blockInfoLocal;
+  await navigateTo(link);
 };
 
 const meta = computed(() => {

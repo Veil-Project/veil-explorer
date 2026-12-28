@@ -68,7 +68,12 @@ public class RealtimeTransactionsDataService(NodeRequester nodeRequester, IUtili
         List<TransactionExtended>? list = [];
         foreach (var txObj in rawBlock?.Tx ?? Enumerable.Empty<object>())
         {
-            var tx = JsonSerializer.Deserialize<GetRawTransactionResult>((JsonElement)txObj);
+            var tx = txObj switch
+            {
+                JsonElement jsonElement => JsonSerializer.Deserialize<GetRawTransactionResult>(jsonElement),
+                GetRawTransactionResult transaction => transaction,
+                _ => null
+            };
             if (tx == null)
             {
                 // TO-DO log

@@ -18,17 +18,25 @@ public class SupplyWorker(ILogger<SupplyWorker> logger, IOptionsMonitor<Explorer
     private readonly ScanTxOutsetBackgroundTaskQueue _scanTxOutsetBackgroundTaskQueue = scanTxOutsetBackgroundTaskQueue;
     private readonly NodeApiCacheSingleton _nodeApiCacheSingleton = nodeApiCacheSingleton;
 
-    protected override async Task ExecuteAsync(CancellationToken cancellationToken)
+    public override Task StartAsync(CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(_explorerConfig.CurrentValue.BudgetAddress);
         ArgumentNullException.ThrowIfNull(_explorerConfig.CurrentValue.FoundationAddress);
+        return base.StartAsync(cancellationToken);
+    }
 
+    protected override async Task ExecuteAsync(CancellationToken cancellationToken)
+    {
         while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
+                var budgetAddress = _explorerConfig.CurrentValue.BudgetAddress
+                    ?? throw new InvalidOperationException("Budget address is missing.");
+                var foundationAddress = _explorerConfig.CurrentValue.FoundationAddress
+                    ?? throw new InvalidOperationException("Foundation address is missing.");
                 ScanTxOutset? scanTxOutsetBudgetRes = null;
-                if (!_nodeApiCacheSingleton.IsInQueue($"scantxoutset-{_explorerConfig.CurrentValue.BudgetAddress}"))
+                if (!_nodeApiCacheSingleton.IsInQueue($"scantxoutset-{budgetAddress}"))
                 {
                     try
                     {
@@ -43,10 +51,10 @@ public class SupplyWorker(ILogger<SupplyWorker> logger, IOptionsMonitor<Explorer
                             var bridge = (ScanTxOutsetBridge)input;
                             if (bridge == null || bridge.NodeApiCacheLink == null || bridge.NodeRequesterLink == null) return;
 
-                            if (await bridge.NodeApiCacheLink.PutInQueueAsync($"scantxoutset-{_explorerConfig.CurrentValue.BudgetAddress}"))
+                            if (await bridge.NodeApiCacheLink.PutInQueueAsync($"scantxoutset-{budgetAddress}"))
                             {
-                                await bridge.NodeRequesterLink.ScanTxOutsetAndCacheAsync(_explorerConfig.CurrentValue.BudgetAddress, token);
-                                await bridge.NodeApiCacheLink.RemoveFromQueueAsync($"scantxoutset-{_explorerConfig.CurrentValue.BudgetAddress}");
+                                await bridge.NodeRequesterLink.ScanTxOutsetAndCacheAsync(budgetAddress, token);
+                                await bridge.NodeApiCacheLink.RemoveFromQueueAsync($"scantxoutset-{budgetAddress}");
                             }
 
                             if (scanTxOutsetFlag != null)
@@ -60,12 +68,12 @@ public class SupplyWorker(ILogger<SupplyWorker> logger, IOptionsMonitor<Explorer
                     }
                 }
 
-                scanTxOutsetBudgetRes = _nodeApiCacheSingleton.GetApiCache<ScanTxOutset>($"scantxoutset-{_explorerConfig.CurrentValue.BudgetAddress}");
+                scanTxOutsetBudgetRes = _nodeApiCacheSingleton.GetApiCache<ScanTxOutset>($"scantxoutset-{budgetAddress}");
 
 
 
                 ScanTxOutset? scanTxOutsetFoundationRes = null;
-                if (!_nodeApiCacheSingleton.IsInQueue($"scantxoutset-{_explorerConfig.CurrentValue.FoundationAddress}"))
+                if (!_nodeApiCacheSingleton.IsInQueue($"scantxoutset-{foundationAddress}"))
                 {
                     try
                     {
@@ -79,10 +87,10 @@ public class SupplyWorker(ILogger<SupplyWorker> logger, IOptionsMonitor<Explorer
                             var bridge = (ScanTxOutsetBridge)input;
                             if (bridge == null || bridge.NodeApiCacheLink == null || bridge.NodeRequesterLink == null) return;
 
-                            if (await bridge.NodeApiCacheLink.PutInQueueAsync($"scantxoutset-{_explorerConfig.CurrentValue.FoundationAddress}"))
+                            if (await bridge.NodeApiCacheLink.PutInQueueAsync($"scantxoutset-{foundationAddress}"))
                             {
-                                await bridge.NodeRequesterLink.ScanTxOutsetAndCacheAsync(_explorerConfig.CurrentValue.FoundationAddress, token);
-                                await bridge.NodeApiCacheLink.RemoveFromQueueAsync($"scantxoutset-{_explorerConfig.CurrentValue.FoundationAddress}");
+                                await bridge.NodeRequesterLink.ScanTxOutsetAndCacheAsync(foundationAddress, token);
+                                await bridge.NodeApiCacheLink.RemoveFromQueueAsync($"scantxoutset-{foundationAddress}");
                             }
 
                             if (scanTxOutsetFlag != null)
@@ -96,7 +104,7 @@ public class SupplyWorker(ILogger<SupplyWorker> logger, IOptionsMonitor<Explorer
                     }
                 }
 
-                scanTxOutsetFoundationRes = _nodeApiCacheSingleton.GetApiCache<ScanTxOutset>($"scantxoutset-{_explorerConfig.CurrentValue.FoundationAddress}");
+                scanTxOutsetFoundationRes = _nodeApiCacheSingleton.GetApiCache<ScanTxOutset>($"scantxoutset-{foundationAddress}");
 
 
                 if (scanTxOutsetBudgetRes != null && scanTxOutsetBudgetRes.Result != null)

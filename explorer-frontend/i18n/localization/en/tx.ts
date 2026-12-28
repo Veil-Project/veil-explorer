@@ -12,7 +12,6 @@ export default () => {
     Version: "Version",
     Size: "Size",
     Locktime: "Locktime",
-    SpendableInBlock: "Spendable in block",
     Confirmations: "Confirmations",
     Coinbase: "Coinbase",
     NoInputs: "No Inputs (Newly Generated Coins)",

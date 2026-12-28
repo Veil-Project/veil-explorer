@@ -1,18 +1,38 @@
 import type { SimplifiedBlock } from "@/models/API/SimplifiedBlock";
 import type { GetBlockchainInfoResult } from "@/models/Node/GetBlockchainInfoResult";
 import type { GetChainalgoStatsResult } from "@/models/Node/GetChainalgoStatsResult";
+import * as signalR from "@microsoft/signalr";
 import { useConfigs } from "@/composables/Configs";
 import { useBackgroundInfo, useBlockchainInfo, useLatestBlockInfo } from "@/composables/States";
-import * as signalR from "@microsoft/signalr";
 
 export const useNetworkManager = () => {
   const { getApiPath } = useConfigs();
   const backgroundInfoDataState = useBackgroundInfo();
   const blockchainInfoDataState = useBlockchainInfo();
   const latestBlockState = useLatestBlockInfo();
+  let connection: signalR.HubConnection | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+
+  const start = async () => {
+    if (stopped || connection === null)
+      return;
+    try {
+      await connection.start();
+    }
+    catch (error) {
+      if (!stopped) {
+        console.error("Failed to connect to live updates", error);
+        retryTimer = setTimeout(() => start(), 5000);
+      }
+    }
+  };
 
   const connect = () => {
-    const connection = new signalR.HubConnectionBuilder()
+    if (connection !== null)
+      return;
+    stopped = false;
+    connection = new signalR.HubConnectionBuilder()
       .withUrl(`${getApiPath()}/events`)
       .withAutomaticReconnect({
         nextRetryDelayInMilliseconds: (retryContext) => {
@@ -35,8 +55,17 @@ export const useNetworkManager = () => {
       latestBlockState.value = simplifiedBlock;
     });
 
-    connection.start().catch(err => console.log(err));
+    void start();
   };
 
-  return { connect };
+  const disconnect = () => {
+    stopped = true;
+    clearTimeout(retryTimer);
+    const activeConnection = connection;
+    connection = null;
+    if (activeConnection)
+      void activeConnection.stop().catch(error => console.error("Failed to disconnect from live updates", error));
+  };
+
+  return { connect, disconnect };
 };

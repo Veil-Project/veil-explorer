@@ -2,7 +2,7 @@
   <div v-show="localMaxPages > 1" class="flex justify-center flex-wrap mt-4">
     <div v-for="(element, index) in elements" :key="`pagination-${index}`">
       <a
-        v-if="element.interactable" :href="element.link" :class="element.current
+        v-if="element.interactable" :href="element.link" :aria-current="element.current ? 'page' : undefined" :class="element.current
           ? 'bg-sky-700 text-gray-50 dark:bg-sky-700 dark:text-gray-50'
           : ''
         " class="
@@ -20,12 +20,12 @@
           justify-center
           items-center
           text-sm
-        " @click.prevent="navigateTo(element.targetPage)"
+        " @click.exact.prevent="navigateTo(element.targetPage)"
       >
         {{ element.text }}
       </a>
       <button
-        v-if="!element.interactable" class="
+        v-if="!element.interactable" :aria-current="element.current ? 'page' : undefined" class="
           p-2
           smargins
           bg-gray-300
@@ -75,7 +75,7 @@ const elements = computed(() => {
   const targetElements: Array<NavElement> = [];
   targetElements.push({
     interactable: props.currentPage > 1,
-    current: props.currentPage === 1,
+    current: false,
     text: "«",
     link: props.linkTemplate.replace(
       "{page}",

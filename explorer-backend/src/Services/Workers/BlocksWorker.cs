@@ -23,12 +23,13 @@ public class BlocksWorker : BackgroundService
     private readonly ChaininfoSingleton _chainInfoSingleton;
     private readonly NodeRequester _nodeRequester;
     private readonly IBlocksService _blocksService;
+    private readonly ZmqNotificationSource _zmqNotificationSource;
 
     private int _rpcLatestSyncedBlock = 0;
 
     public BlocksWorker(ILogger<BlocksWorker> logger, IHubContext<EventsHub> hubContext, IServiceProvider serviceProvider,
         IOptionsMonitor<ExplorerConfig> explorerConfig, ChaininfoSingleton chaininfoSingleton,
-        NodeRequester nodeRequester, IBlocksService blocksService)
+        NodeRequester nodeRequester, IBlocksService blocksService, ZmqNotificationSource zmqNotificationSource)
     {
         _logger = logger;
         _hubContext = hubContext;
@@ -37,6 +38,7 @@ public class BlocksWorker : BackgroundService
         _chainInfoSingleton = chaininfoSingleton;
         _nodeRequester = nodeRequester;
         _blocksService = blocksService;
+        _zmqNotificationSource = zmqNotificationSource;
         _blocksPerBatch = _explorerConfig.CurrentValue.BlocksPerBatch == 0 ? 10 : _explorerConfig.CurrentValue.BlocksPerBatch;
         _blocksOrphanCheck = _explorerConfig.CurrentValue.BlocksOrphanCheck == 0 ? 12 : _explorerConfig.CurrentValue.BlocksOrphanCheck;
         _RPCMode = _explorerConfig.CurrentValue.RPCMode;
@@ -100,17 +102,25 @@ public class BlocksWorker : BackgroundService
         {
             try
             {
+                bool moreBlocksMayBeAvailable;
                 if (_explorerConfig.CurrentValue.RPCMode)
                 {
-                    await RPCModeIteration(smpBlkCacheSingleton!, blocksCacheSingleton!, cancellationToken);
+                    moreBlocksMayBeAvailable = await RPCModeIteration(smpBlkCacheSingleton!, blocksCacheSingleton!, cancellationToken);
                 }
                 else
                 {
-                    await DBModeIteration(cancellationToken);
+                    moreBlocksMayBeAvailable = await DBModeIteration(cancellationToken);
                 }
 
-                // TimeSpan not reuired here since we use milliseconds, still put it there to change in future if required
-                await Task.Delay(TimeSpan.FromMilliseconds(_explorerConfig.CurrentValue.PullBlocksDelay), cancellationToken);
+                var config = _explorerConfig.CurrentValue;
+                if (config.ZmqNotifications?.Enabled == true)
+                {
+                    if (!moreBlocksMayBeAvailable)
+                        await _zmqNotificationSource.WaitForBlockAsync(
+                            TimeSpan.FromMilliseconds(config.ZmqNotifications.FallbackPollingDelay), cancellationToken);
+                }
+                else
+                    await Task.Delay(TimeSpan.FromMilliseconds(config.PullBlocksDelay), cancellationToken);
             }
             catch (OperationCanceledException) { }
             catch (Exception ex)
@@ -120,7 +130,7 @@ public class BlocksWorker : BackgroundService
         }
     }
 
-    private async Task DBModeIteration(CancellationToken cancellationToken)
+    private async Task<bool> DBModeIteration(CancellationToken cancellationToken)
     {
         using var scope = _serviceProvider.CreateAsyncScope();
 
@@ -138,14 +148,14 @@ public class BlocksWorker : BackgroundService
                 var blockHash = await _nodeRequester.GetBlockHash((uint)i, cancellationToken);
 
                 if (blockHash == null || blockHash.Result == null)
-                    break;
+                    return false;
 
                 var block = await _nodeRequester.GetBlock(blockHash.Result, cancellationToken, simplifiedTxInfo: 1); // 1 -> block, 2 -> block + tx
 
                 if (block == null || block.Result == null)
                 {
                     _logger.LogInformation("Can't pull block");
-                    break;
+                    return false;
                 }
 
                 // save data to db
@@ -159,18 +169,18 @@ public class BlocksWorker : BackgroundService
                     if (!await blocksRepository.InsertBlockAsync(targetBlock, cancellationToken))
                     {
                         _logger.LogError(null, "Can't save block #{blockNumber}", i);
-                        break;
+                        return false;
                     }
                 }
 
                 // save block's transactions
                 var txFailed = await _blocksService.InsertTransactionsAsync(i, block.Result.Tx?.Select(a => ((JsonElement)a).GetString() ?? string.Empty).ToList(), cancellationToken);
-                if (txFailed) break;
+                if (txFailed) return false;
 
                 if (!await blocksRepository.SetBlockSyncStateAsync(i, true, cancellationToken))
                 {
                     _logger.LogError(null, "Can't update block #{blockNumber}", i);
-                    break;
+                    return false;
                 }
 
                 try
@@ -200,22 +210,23 @@ public class BlocksWorker : BackgroundService
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Can't process block #{blockNumber}", i);
-                break;
+                return false;
             }
         }
+        return true;
     }
 
-    private async Task RPCModeIteration(SimplifiedBlocksCacheSingleton smpBlkCacheSingleton, BlocksCacheSingleton blocksCacheSingleton, CancellationToken cancellationToken)
+    private async Task<bool> RPCModeIteration(SimplifiedBlocksCacheSingleton smpBlkCacheSingleton, BlocksCacheSingleton blocksCacheSingleton, CancellationToken cancellationToken)
     {
         try
         {
             var block = await _nodeRequester.GetBlockHash((uint)_chainInfoSingleton.CurrentSyncedBlock + 1, cancellationToken);
             if (block is null || block.Result is null)
-                return;
+                return false;
 
             var newBlock = await _nodeRequester.GetBlock(block.Result, cancellationToken, 2);
             if (newBlock is null || newBlock.Result is null)
-                return;
+                return false;
 
             smpBlkCacheSingleton.SetBlockCache(newBlock.Result, true);
 
@@ -251,11 +262,13 @@ public class BlocksWorker : BackgroundService
                     await blocksCacheSingleton.UpdateCachedDataAsync(i.ToString(), prevBlocksHash.Result, prevBlock.Result, cancellationToken);
                 }
             }
+            return true;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return false; }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Can't pull new block");
+            return false;
         }
     }
 

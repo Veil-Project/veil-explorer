@@ -43,7 +43,7 @@ import "toastify-js/src/toastify.css";
 const config = useRuntimeConfig();
 
 const { getApiPath } = useConfigs();
-const { connect } = useNetworkManager();
+const { connect, disconnect } = useNetworkManager();
 const { t } = useI18n();
 const img = useImage();
 const backgroundInfoDataState = useBackgroundInfo();
@@ -93,11 +93,11 @@ const meta = computed(() => {
     ],
     link: [
       {
-        rel: "icon",
+        rel: "icon" as const,
         href: "/favicon.ico",
       },
       {
-        rel: "preconnect",
+        rel: "preconnect" as const,
         href: "https://fonts.gstatic.com",
       },
       ...(i18nHead.value.link || []),
@@ -142,4 +142,6 @@ onMounted(() => {
 
   connect();
 });
+
+onBeforeUnmount(disconnect);
 </script>

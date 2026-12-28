@@ -2,7 +2,7 @@ export default () => {
   return {
     LastIndexedBlock: "Last Indexed Block",
     BestBlockHash: "Best Block Hash",
-    LastBlockUpdate: "Last Block Update",
+    LastBlockUpdate: "Median Block Time",
     DataSize: "Data Size",
     NextSuperblock: "Next Superblock",
     Total: "Total",

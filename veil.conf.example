@@ -27,6 +27,11 @@ rpcauth=veilrpc:hash$salt
 # Enable transaction index (REQUIRED for explorer)
 txindex=1
 
+# Optional low-latency block and mempool notifications for the explorer.
+# Keep these endpoints bound to localhost unless access is intentionally restricted.
+# zmqpubhashblock=tcp://127.0.0.1:28332
+# zmqpubhashtx=tcp://127.0.0.1:28333
+
 # Enable watch-only wallet mode (REQUIRED for watch-only address tracking)
 # Note: watchonly mode requires wallet enabled (do not use disablewallet)
 watchonly=1

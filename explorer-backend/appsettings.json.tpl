@@ -6,7 +6,8 @@
   "Server": {
     "InternalAccessKey": "",
     "CorsOrigins": [
-      "http://localhost:3000"
+      "http://localhost:3000",
+      "http://127.0.0.1:3000"
     ],
     "Swagger": {
       "Enabled": true,
@@ -51,6 +52,12 @@
       "Url": "http://127.0.0.1:5050/",
       "Username": "[noderpc_username]",
       "Password": "[noderpc_password]"
+    },
+    "ZmqNotifications": {
+      "Enabled": false,
+      "BlockEndpoint": "tcp://127.0.0.1:28332",
+      "TransactionEndpoint": "tcp://127.0.0.1:28333",
+      "FallbackPollingDelay": 30000
     },
     "ScanTxOutsetQueue": {
       "Capacity": 50,

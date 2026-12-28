@@ -39,6 +39,8 @@
 import type { UnconfirmedTxResponse } from "@/models/API/UnconfirmedTxResponse";
 import { useUI } from "@/composables/UI";
 
+definePageMeta({ middleware: "pagination" });
+
 const { t } = useI18n();
 const { getApiPath } = useConfigs();
 const { scrollToAnimated } = useUI();
@@ -58,7 +60,10 @@ const getFetchUnconfirmedTxUrl = () =>
     * config.public.txsPerPage
   ).toString()}&count=${config.public.txsPerPage as any as string}`;
 
-const unconfirmedTxData = ref((await useFetch<UnconfirmedTxResponse>(getFetchUnconfirmedTxUrl())).data);
+const unconfirmedTxResponse = await useFetch<UnconfirmedTxResponse>(getFetchUnconfirmedTxUrl());
+if (unconfirmedTxResponse.error.value)
+  showError(createError({ statusCode: 500, statusMessage: "Failed to load unconfirmed transactions", cause: unconfirmedTxResponse.error.value }));
+const unconfirmedTxData = ref(unconfirmedTxResponse.data);
 const buildRouteTemplate = () => decodeURI(chainPath("/unconfirmed-tx/{page}/"));
 
 const selectPage = async (pg: number) => {
@@ -74,10 +79,7 @@ const selectPage = async (pg: number) => {
   );
 
   const link = buildRouteTemplate().replace("{page}", pg.toString());
-  currentPage.value = pg;
-  window.history.replaceState({}, "", link);
-  const unconfirmedTxDataLocal = await $fetch<UnconfirmedTxResponse>(getFetchUnconfirmedTxUrl());
-  unconfirmedTxData.value = unconfirmedTxDataLocal;
+  await navigateTo(link);
 };
 
 const meta = computed(() => {

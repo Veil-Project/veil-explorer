@@ -3,6 +3,7 @@ export default () => {
     ViewTitle: "Просмотр адреса",
     CopyToClipboard: "Копировать адрес",
     CopySuccess: "Адрес скопирован",
+    CopyError: "Не удалось скопировать адрес",
     QrCode: "QR код",
     Meta: {
       Title: "Просмотр адреса {address}",
@@ -21,6 +22,8 @@ export default () => {
     Balance: "Баланс",
     Update: "Обновить",
     BalanceHidden: "Скрыт",
+    BalanceError: "Не удалось загрузить баланс.",
+    Retry: "Повторить",
     Loading: "загрузка",
     Yes: "Да",
     No: "Нет",

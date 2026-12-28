@@ -75,6 +75,9 @@ services:
       Explorer__Node__Url: ${VEIL_NODE_URL:-http://127.0.0.1:5050/}
       Explorer__Node__Username: ${VEIL_RPC_USER:-veilrpc}
       Explorer__Node__Password: ${VEIL_RPC_PASSWORD:-changeme}
+      Explorer__ZmqNotifications__Enabled: ${VEIL_ZMQ_ENABLED:-false}
+      Explorer__ZmqNotifications__BlockEndpoint: ${VEIL_ZMQ_BLOCK_ENDPOINT:-tcp://127.0.0.1:28332}
+      Explorer__ZmqNotifications__TransactionEndpoint: ${VEIL_ZMQ_TRANSACTION_ENDPOINT:-tcp://127.0.0.1:28333}
       # CORS origins
       Server__CorsOrigins__0: ${FRONTEND_URL:-http://localhost:3000}
       # Memory cache
@@ -122,16 +125,13 @@ services:
         max-file: "3"
     container_name: veil-explorer-frontend
     restart: unless-stopped
+    network_mode: host
     depends_on:
       - backend
     environment:
       HOST: 0.0.0.0
-      PORT: 3000
+      PORT: ${FRONTEND_PORT:-3000}
       NODE_ENV: production
-    ports:
-      - "${FRONTEND_PORT:-3000}:3000"
-    networks:
-      - veil-network
 
 volumes:
   postgres_data:

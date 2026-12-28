@@ -11,8 +11,10 @@ export const useUI = () => {
 
   // probably can be done in simplier way, just dont have time for this
   const scrollToAnimated = (element: HTMLElement, from: number, to: number, durationInitial: number, durationLeft: number, ltime = Date.now()) => {
-    if (durationLeft <= 0)
+    if (durationLeft <= 0) {
+      element.scrollTop = to;
       return;
+    }
 
     const x = 1.0 - durationLeft / durationInitial;
     if (x < 0) {
@@ -25,7 +27,7 @@ export const useUI = () => {
     const target = 1 - (1 - x) ** 3;
 
     requestAnimationFrame(() => update(ltime, (elapsed: number, ltime: number) => {
-      element.scrollTop = from - Math.abs(from - to) * target;
+      element.scrollTop = from + (to - from) * target;
       if (element.scrollTop === to)
         return;
       scrollToAnimated(element, from, to, durationInitial, durationLeft - elapsed, ltime);

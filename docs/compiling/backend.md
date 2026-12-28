@@ -1,5 +1,5 @@
 # Backend compiling
-[Dotnet 8+ (SDK)](https://dotnet.microsoft.com/en-us/download/dotnet/6.0) required to compile backend.
+[.NET 10 SDK or later](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) is required to compile the backend.
 
 ## Setup
 
@@ -7,6 +7,20 @@ Make sure to install the dependencies
 
 ```bash
 dotnet restore
+```
+
+## Tests
+
+Run the backend unit tests from the repository root:
+
+```bash
+dotnet test veil-explorer.sln
+```
+
+Collect Cobertura coverage output:
+
+```bash
+dotnet test veil-explorer.sln --collect:"XPlat Code Coverage" --settings ./explorer-backend.Tests/coverlet.runsettings
 ```
 
 ## Development

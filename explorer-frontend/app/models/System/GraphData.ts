@@ -5,6 +5,5 @@ export interface GraphData {
   labels: Array<string>;
   title: string;
   xaxisTitle: string;
-  xaxisStep: number;
   yaxisTitle: string;
 };

@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import process from "node:process";
+
 export default defineNuxtConfig({
   devtools: { enabled: true },
   compatibilityDate: "2025-07-15",
@@ -88,6 +90,42 @@ export default defineNuxtConfig({
         code: "ru",
         language: "ru-RU",
         file: "ru.ts",
+      },
+      {
+        name: "Español",
+        code: "es",
+        language: "es-ES",
+        file: "es.ts",
+      },
+      {
+        name: "Français",
+        code: "fr",
+        language: "fr-FR",
+        file: "fr.ts",
+      },
+      {
+        name: "Deutsch",
+        code: "de",
+        language: "de-DE",
+        file: "de.ts",
+      },
+      {
+        name: "Português",
+        code: "pt",
+        language: "pt-BR",
+        file: "pt.ts",
+      },
+      {
+        name: "简体中文",
+        code: "zh",
+        language: "zh-CN",
+        file: "zh.ts",
+      },
+      {
+        name: "日本語",
+        code: "ja",
+        language: "ja-JP",
+        file: "ja.ts",
       },
     ],
     defaultLocale: "en",

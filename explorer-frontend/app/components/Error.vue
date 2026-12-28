@@ -17,17 +17,17 @@
     >
       {{ t(`Errors.${errLocale}.Description`) }}
     </div>
-    <NuxtLink
-      to="javascript:void(0)" class="
+    <a
+      :href="chainPath('/')" class="
         uppercase
         text-sky-700
         dark:text-sky-400
         hover:underline
         underline-offset-4
-      " @click="clearErrorAndRedirect"
+      " @click.exact.prevent="clearErrorAndRedirect"
     >
       {{ t("Errors.ToHome") }}
-    </NuxtLink>
+    </a>
   </div>
 </template>
 

@@ -4,13 +4,13 @@ export interface ApiEntry {
 }
 
 export const parseApiString = (lookForChain: string, defaultChain: string, chainApis: Array<ApiEntry>) => {
-  let cchainRes = chainApis.filter(api => api.name === lookForChain);
-  if (cchainRes.length > 0)
-    return cchainRes[0]!.path;
+  const selectedChain = chainApis.find(api => api.name === lookForChain);
+  if (selectedChain)
+    return selectedChain.path;
 
-  cchainRes = chainApis.filter(api => api.name === defaultChain);
-  if (cchainRes.length > 0)
-    return cchainRes[0]!.path;
+  const fallbackChain = chainApis.find(api => api.name === defaultChain);
+  if (fallbackChain)
+    return fallbackChain.path;
 
   // log error?
   return "";

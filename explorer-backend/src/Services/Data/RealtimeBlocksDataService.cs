@@ -29,9 +29,6 @@ public class RealtimeBlocksDataService : IBlocksDataService
             rawBlockResult = rpcRes.Result;
         }
 
-        if (rawBlockResult is null)
-            return null;
-
         return _blocksService.RPCBlockToDb(rawBlockResult);
     }
 
@@ -106,9 +103,6 @@ public class RealtimeBlocksDataService : IBlocksDataService
             if (rpcRes == null || rpcRes.Result == null) return null;
             rawBlockResult = rpcRes.Result;
         }
-
-        if (rawBlockResult is null)
-            return null;
 
         return rawBlockResult.Height;
     }
