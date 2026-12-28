@@ -38,7 +38,7 @@ public sealed class VeilAddressTests
             (Converters.EncodeDestination(new ScriptId(new byte[20])), (bool?)true, false, 0),
             (Converters.EncodeDestination(new WitKeyId(new byte[20])), (bool?)false, true, 0),
             (Converters.EncodeDestination(new WitScriptId(new byte[32])), (bool?)false, true, 0),
-            (new Bech32Encoder("bv"u8.ToArray()).Encode(1, [42, 43]), (bool?)false, true, 1)
+            (new Bech32Encoder("bv"u8.ToArray()).EncodeRaw([1, 5, 8, 21, 16], Bech32EncodingType.BECH32), (bool?)false, true, 1)
         };
 
         foreach (var (address, isScript, isWitness, witnessVersion) in addresses)
@@ -46,11 +46,27 @@ public sealed class VeilAddressTests
             var result = VeilAddress.ValidateAddress(address);
 
             Assert.True(result.isvalid, address);
+            Assert.Equal(address, result.address);
             Assert.Equal(isScript, result.isscript);
             Assert.Equal(isWitness, result.iswitness);
             if (isWitness)
                 Assert.Equal(witnessVersion, result.witness_version);
         }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(16)]
+    public void ValidateAddress_UsesOriginalBech32ForLaterWitnessVersions(int version)
+    {
+        var encoder = new Bech32Encoder("bv"u8.ToArray());
+        var address = encoder.EncodeRaw([(byte)version, 5, 8, 21, 16], Bech32EncodingType.BECH32);
+        var result = VeilAddress.ValidateAddress(address);
+
+        Assert.True(result.isvalid);
+        Assert.Equal(address, result.address);
+        Assert.Equal(version, result.witness_version);
+        Assert.False(VeilAddress.ValidateAddress(encoder.Encode((byte)version, [42, 43])).isvalid);
     }
 
     [Fact]

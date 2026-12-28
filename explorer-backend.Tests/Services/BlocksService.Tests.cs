@@ -117,7 +117,7 @@ public sealed class BlocksServiceTests
 
         var failed = await service.InsertTransactionsAsync(8, ["missing"], CancellationToken.None);
 
-        Assert.False(failed);
+        Assert.True(failed);
         Assert.Null(transactionRepository.InsertedTransaction);
         Assert.Equal(0, rawTransactionsRepository.InsertCount);
     }

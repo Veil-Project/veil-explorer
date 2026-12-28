@@ -5,7 +5,7 @@ Backend configured in **appsettings.json**
 ## Available parameters
 It's recommended to use appsettings.json.tpl as configuration template, configuration below contains commentaries prefixed with #, which is incorrect in **json** and added only for information.
 
-`Explorer:RPCMode` selects the backend's storage/cache mode. `Explorer:ZmqNotifications` optionally enables ZMQ wake-ups; RPC remains required to fetch block and mempool data.
+`Explorer:RPCMode` selects the backend's storage/cache mode. `Explorer:ZmqNotifications` optionally enables ZMQ wake-ups; RPC remains required to fetch block and mempool data. With ZMQ enabled, block indexing continues without a notification delay while catching up; the fallback polling delay applies when no further block is available or an iteration fails.
 
 ```bash
 {

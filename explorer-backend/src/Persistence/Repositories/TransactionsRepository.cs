@@ -1,7 +1,9 @@
 using Npgsql;
 using NpgsqlTypes;
+using System.Data;
 using ExplorerBackend.Models.Data;
 using ExplorerBackend.Services.Core;
+using ExplorerBackend.VeilStructs;
 
 namespace ExplorerBackend.Persistence.Repositories;
 
@@ -70,11 +72,30 @@ public class TransactionsRepository(NpgsqlDataSource dataSource, IUtilityService
     public async Task<List<TransactionExtended>?> GetTransactionsForBlockAsync(int blockHeight, int offset, int count, bool fetchAll, CancellationToken cancellationToken = default)
     {
         await using var conn = await _dataSource.OpenConnectionAsync(cancellationToken);
+        await using var snapshot = await conn.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+
+        // A basecoin has exactly one input with a zero previous hash. Filter on that
+        // serialized prefix, then use the transaction decoder to exclude zerocoin spends.
+        string? basecoinId = null;
+        await using (var candidates = new NpgsqlCommand("SELECT t.txid, r.\"data\" FROM transactions AS t INNER JOIN rawtxs AS r ON t.txid = r.txid WHERE t.block_height = @blockHeight AND substring(r.\"data\" from 8 for 33) = decode('01' || repeat('00', 32), 'hex') ORDER BY t.txid;", conn, snapshot))
+        {
+            candidates.Parameters.AddWithValue("blockHeight", NpgsqlDbType.Integer, blockHeight);
+            await using var candidateReader = await candidates.ExecuteReaderAsync(cancellationToken);
+            while (await candidateReader.ReadAsync(cancellationToken))
+            {
+                var data = await ReadByteaAsync(candidateReader, 1, cancellationToken);
+                if (VeilSerialization.Deserialize<VeilTransaction>(data!, 0).IsBasecoin())
+                {
+                    basecoinId = await ReadHexFromByteaAsync(candidateReader, 0, cancellationToken);
+                    break;
+                }
+            }
+        }
 
         var paging = fetchAll ? "" : " OFFSET @offset LIMIT @count";
-
-        await using var cmd = new NpgsqlCommand($"SELECT t.txid, t.hash, t.\"version\", t.\"size\", t.vsize, t.weight, t.locktime, t.block_height, r.\"data\" FROM transactions AS t INNER JOIN rawtxs AS r ON t.txid = r.txid WHERE t.block_height = @blockHeight ORDER BY t.txid{paging};", conn);
+        await using var cmd = new NpgsqlCommand($"SELECT t.txid, t.hash, t.\"version\", t.\"size\", t.vsize, t.weight, t.locktime, t.block_height, r.\"data\" FROM transactions AS t INNER JOIN rawtxs AS r ON t.txid = r.txid WHERE t.block_height = @blockHeight ORDER BY (t.txid = @basecoin) DESC NULLS LAST, t.txid{paging};", conn, snapshot);
         cmd.Parameters.AddWithValue("blockHeight", NpgsqlDbType.Integer, blockHeight);
+        AddHexParameter(cmd, "basecoin", basecoinId);
         if (!fetchAll)
         {
             cmd.Parameters.AddWithValue("offset", NpgsqlDbType.Integer, offset);

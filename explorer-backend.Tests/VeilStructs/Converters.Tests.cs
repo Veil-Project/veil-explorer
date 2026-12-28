@@ -1,5 +1,6 @@
 using ExplorerBackend.VeilStructs;
 using NBitcoin;
+using NBitcoin.DataEncoders;
 using Xunit;
 using VeilScript = ExplorerBackend.VeilStructs.Script;
 
@@ -37,6 +38,19 @@ public sealed class ConvertersTests
 
         Assert.Null(decoded.Item1);
         Assert.Null(decoded.Item2);
+    }
+
+    [Fact]
+    public void Decode_AcceptsOriginalChecksumForNonzeroFirstSymbol()
+    {
+        var encoder = new Bech32Encoder("sv"u8.ToArray());
+        var data = new byte[] { 1, 5, 8, 21, 16 };
+
+        var decoded = new Converters().Decode(encoder.EncodeRaw(data, Bech32EncodingType.BECH32));
+
+        Assert.Equal("sv", decoded.Item1);
+        Assert.Equal(data, decoded.Item2);
+        Assert.Null(new Converters().Decode(encoder.EncodeRaw(data, Bech32EncodingType.BECH32M)).Item1);
     }
 
     [Fact]

@@ -57,7 +57,7 @@ public class BlocksService : IBlocksService
                 if (tx == null || tx.Result == null)
                 {
                     _logger.LogInformation("Can't pull transaction {txId} for block #{blockNumber}", txId, blockId);
-                    return false; // was break
+                    return true;
                 }
 
                 pulledTxs.Add(tx.Result);
